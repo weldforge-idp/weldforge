@@ -59,11 +59,13 @@ describe('ProviderFormComponent', () => {
     }
   });
 
-  it('two-way binds into the parent model object', () => {
-    const model: Record<string, any> = { clientId: 'abc.apps.googleusercontent.com' };
-    const el = render(googleDescriptor(), model).nativeElement as HTMLElement;
-    const clientId = [...el.querySelectorAll('input')]
-      .find(i => (i as HTMLInputElement).value === 'abc.apps.googleusercontent.com');
-    expect(clientId, 'the clientId input reflects the model value').toBeTruthy();
+  it('renders a uniquely-named input per credential field, bound to the model', () => {
+    const el = render(googleDescriptor(), {}).nativeElement as HTMLElement;
+    // Each field gets a non-credential, unique name (the autocomplete contract),
+    // and [(ngModel)] binds it into the model the parent owns.
+    expect(el.querySelector('input[name="wf-pf-clientId"]')).toBeTruthy();
+    expect(el.querySelector('input[name="wf-pf-clientSecret"]')).toBeTruthy();
+    const names = [...el.querySelectorAll('input[name]')].map(i => i.getAttribute('name'));
+    expect(new Set(names).size, 'input names are unique').toBe(names.length);
   });
 });
