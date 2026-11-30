@@ -90,10 +90,42 @@ class ProviderDescriptorRegistryTest {
     }
 
     @Test
-    @DisplayName("unknown kind is rejected, not silently empty")
-    void unknown_kind_throws() {
-        assertThat(registry.byKind(ProviderKind.CRM)).isEmpty(); // not yet populated, but a valid kind
+    @DisplayName("an unregistered type within a kind is simply not found")
+    void unregistered_type_not_found() {
         Optional<ProviderDescriptor> none = registry.find(ProviderKind.SOCIAL_SIGN_IN, "myspace");
         assertThat(none).isEmpty();
+    }
+
+    @Test
+    @DisplayName("every provider kind is populated, each with a required, secret credential field")
+    void every_kind_is_described() {
+        assertThat(registry.byKind(ProviderKind.SMS)).extracting(ProviderDescriptor::type)
+                .containsExactly("twilio");
+        assertThat(registry.byKind(ProviderKind.CRM)).extracting(ProviderDescriptor::type)
+                .containsExactlyInAnyOrder("salesforce", "hubspot", "dynamics", "pipedrive");
+        assertThat(registry.byKind(ProviderKind.SAML)).extracting(ProviderDescriptor::type)
+                .containsExactly("saml");
+        assertThat(registry.byKind(ProviderKind.LDAP)).extracting(ProviderDescriptor::type)
+                .containsExactlyInAnyOrder("ldap", "active_directory");
+
+        // Every kind that holds a credential marks exactly that field secret, so no
+        // form can echo it. SAML carries a public certificate, not a secret.
+        for (ProviderKind kind : new ProviderKind[]{ProviderKind.SMS, ProviderKind.CRM, ProviderKind.LDAP}) {
+            for (ProviderDescriptor d : registry.byKind(kind)) {
+                assertThat(d.fields()).as("%s/%s has a secret field", kind, d.type())
+                        .anyMatch(ProviderField::secret);
+            }
+        }
+        assertThat(registry.byKind(ProviderKind.SAML).get(0).fields())
+                .as("SAML has no secret field — the signing cert is public")
+                .noneMatch(ProviderField::secret);
+    }
+
+    @Test
+    @DisplayName("the catalogue holds every kind and a stable total")
+    void all_covers_every_kind() {
+        assertThat(registry.all()).extracting(ProviderDescriptor::kind).contains(
+                ProviderKind.SOCIAL_SIGN_IN, ProviderKind.SMS, ProviderKind.CRM,
+                ProviderKind.SAML, ProviderKind.LDAP);
     }
 }

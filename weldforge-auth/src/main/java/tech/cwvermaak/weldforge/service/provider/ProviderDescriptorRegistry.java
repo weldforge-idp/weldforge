@@ -1,6 +1,8 @@
 package tech.cwvermaak.weldforge.service.provider;
 
 import org.springframework.stereotype.Component;
+import tech.cwvermaak.weldforge.model.CrmProviderType;
+import tech.cwvermaak.weldforge.model.LdapProviderType;
 import tech.cwvermaak.weldforge.model.SocialProviderType;
 import tech.cwvermaak.weldforge.model.provider.ProviderDescriptor;
 import tech.cwvermaak.weldforge.model.provider.ProviderField;
@@ -36,6 +38,14 @@ public class ProviderDescriptorRegistry {
         List<ProviderDescriptor> all = new ArrayList<>();
         for (SocialProviderType type : SocialProviderType.values()) {
             all.add(socialDescriptor(type));
+        }
+        all.add(smsTwilioDescriptor());
+        for (CrmProviderType type : CrmProviderType.values()) {
+            all.add(crmDescriptor(type));
+        }
+        all.add(samlDescriptor());
+        for (LdapProviderType type : LdapProviderType.values()) {
+            all.add(ldapDescriptor(type));
         }
         this.descriptors = List.copyOf(all);
     }
@@ -137,6 +147,106 @@ public class ProviderDescriptorRegistry {
             case LINKEDIN -> "Sign in with a LinkedIn account.";
             case TWITTER -> "Sign in with a Twitter / X account.";
         };
+    }
+
+    // -- SMS (Twilio) ---------------------------------------------------------
+    // Each tenant configures its own account (decision 2026-11-30, WF-43); there
+    // is no platform-wide SMS. These are the settings a tenant fills in.
+
+    private static ProviderDescriptor smsTwilioDescriptor() {
+        List<ProviderField> fields = List.of(
+                ProviderField.text("accountSid", "Account SID").markRequired()
+                        .help("Your own Twilio account SID. Each tenant uses its own account."),
+                ProviderField.text("authToken", "Auth token").markRequired().markSecret()
+                        .help("Stored encrypted and never shown again. Use Replace to change it."),
+                ProviderField.text("fromPhone", "Sender number")
+                        .help("E.164, e.g. +27600000000. Either this or a Messaging Service SID."),
+                ProviderField.text("messagingServiceSid", "Messaging Service SID")
+                        .help("Optional. Use instead of a single sender number."),
+                ProviderField.bool("enabled", "Enabled"));
+        return new ProviderDescriptor(ProviderKind.SMS, "twilio", "Twilio",
+                "Send one-time codes by SMS through your own Twilio account.",
+                "https://console.twilio.com/", Map.of(),
+                fields, ProviderVerify.of("Reaches the Twilio API with the account SID and token."));
+    }
+
+    // -- CRM ------------------------------------------------------------------
+
+    private static ProviderDescriptor crmDescriptor(CrmProviderType type) {
+        List<ProviderField> fields = List.of(
+                ProviderField.text("name", "Configuration name")
+                        .help("A label for this CRM connection."),
+                ProviderField.text("baseUrl", "Base URL")
+                        .help("The instance or region URL, where the CRM needs one."),
+                ProviderField.text("apiToken", "API token").markRequired().markSecret()
+                        .help("Stored encrypted and never shown again. Use Replace to change it."),
+                ProviderField.bool("dedupeEnabled", "Deduplicate by match keys")
+                        .help("Update an existing record instead of creating a duplicate."),
+                ProviderField.bool("enabled", "Enabled"));
+        String name = switch (type) {
+            case SALESFORCE -> "Salesforce";
+            case HUBSPOT -> "HubSpot";
+            case DYNAMICS -> "Microsoft Dynamics";
+            case PIPEDRIVE -> "Pipedrive";
+        };
+        return new ProviderDescriptor(ProviderKind.CRM, type.name().toLowerCase(), name,
+                "Push new users to " + name + ".", null,
+                Map.of("upsert", true, "dedupeByEmail", true),
+                fields, ProviderVerify.of("Reaches the CRM API with the configured token."));
+    }
+
+    // -- SAML upstream --------------------------------------------------------
+
+    private static ProviderDescriptor samlDescriptor() {
+        List<ProviderField> fields = List.of(
+                ProviderField.text("providerKey", "Provider key").markRequired()
+                        .help("Stable id within the tenant; part of the registration id."),
+                ProviderField.text("displayName", "Display name"),
+                ProviderField.text("idpEntityId", "IdP entity ID").markRequired(),
+                ProviderField.text("idpSsoUrl", "IdP SSO URL").markRequired(),
+                ProviderField.text("idpSloUrl", "IdP SLO URL"),
+                ProviderField.select("ssoBinding", "SSO binding", List.of("POST", "REDIRECT")),
+                ProviderField.textarea("idpSigningCertificate", "IdP signing certificate (PEM)")
+                        .help("The IdP's public signing certificate. Leave blank on update to keep the existing one."),
+                ProviderField.text("nameIdFormat", "NameID format"),
+                ProviderField.text("emailAttribute", "Email attribute"),
+                ProviderField.text("nameAttribute", "Name attribute"),
+                ProviderField.bool("wantAssertionsSigned", "Require signed assertions"),
+                ProviderField.bool("wantAuthnRequestSigned", "Sign AuthnRequests"),
+                ProviderField.bool("enabled", "Enabled"));
+        return new ProviderDescriptor(ProviderKind.SAML, "saml", "SAML 2.0 upstream",
+                "Federate users from an enterprise SAML IdP (Okta, Entra ID, ADFS, Keycloak).",
+                null, Map.of(),
+                fields, ProviderVerify.UNSUPPORTED);
+    }
+
+    // -- LDAP -----------------------------------------------------------------
+
+    private static ProviderDescriptor ldapDescriptor(LdapProviderType type) {
+        List<ProviderField> fields = List.of(
+                ProviderField.text("name", "Configuration name"),
+                ProviderField.text("url", "LDAP URL").markRequired()
+                        .help("ldaps://host:636"),
+                ProviderField.text("bindDn", "Bind DN").markRequired(),
+                ProviderField.text("bindPassword", "Bind password").markRequired().markSecret()
+                        .help("Stored encrypted and never shown again. Use Replace to change it."),
+                ProviderField.text("userBaseDn", "User base DN").markRequired(),
+                ProviderField.text("userSearchFilter", "User search filter"),
+                ProviderField.text("emailAttribute", "Email attribute"),
+                ProviderField.text("nameAttribute", "Name attribute"),
+                ProviderField.text("usernameAttribute", "Username attribute"),
+                ProviderField.bool("startTls", "StartTLS"),
+                new ProviderField("connectTimeoutMs", "Connect timeout (ms)",
+                        tech.cwvermaak.weldforge.model.provider.ProviderFieldKind.NUMBER,
+                        false, false, null, null, null, null),
+                new ProviderField("readTimeoutMs", "Read timeout (ms)",
+                        tech.cwvermaak.weldforge.model.provider.ProviderFieldKind.NUMBER,
+                        false, false, null, null, null, null),
+                ProviderField.bool("enabled", "Enabled"));
+        String name = type == LdapProviderType.ACTIVE_DIRECTORY ? "Active Directory" : "LDAP";
+        return new ProviderDescriptor(ProviderKind.LDAP, type.name().toLowerCase(), name,
+                "Authenticate users against a " + name + " directory.", null, Map.of(),
+                fields, ProviderVerify.of("Binds to the directory with the configured credentials."));
     }
 
     private static String docsUrl(SocialProviderType type) {
