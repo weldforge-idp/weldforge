@@ -25,6 +25,7 @@ import tech.cwvermaak.weldforge.repository.UserRepository;
 import java.time.LocalDateTime;
 import tech.cwvermaak.weldforge.service.audit.AuditEventTypes;
 import tech.cwvermaak.weldforge.service.audit.AuditService;
+import tech.cwvermaak.weldforge.service.provider.ProviderVerifier;
 import tech.cwvermaak.weldforge.service.security.PasswordPolicyOverrideValidator;
 import tech.cwvermaak.weldforge.service.security.PasswordPolicyService;
 
@@ -67,6 +68,8 @@ public class TenantService {
     private final PasswordPolicyService passwordPolicyService;
     /** Last on purpose: appended so existing constructor call sites stay positionally valid. */
     private final tech.cwvermaak.weldforge.repository.OidcClientRepository oidcClientRepository;
+    /** Appended after the note above for the same reason (WF-38). */
+    private final tech.cwvermaak.weldforge.service.provider.ProviderVerifier providerVerifier;
 
     // ---- Tenant CRUD --------------------------------------------------
 
@@ -325,6 +328,13 @@ public class TenantService {
             if (dto.getClientSecret() == null || dto.getClientSecret().isBlank()) {
                 throw new IllegalArgumentException("clientSecret is required for a new provider");
             }
+            // Verify-before-enable (WF-38): a brand-new provider cannot be created
+            // already enabled — it has never been reached. Create it, run Test
+            // connection, then enable. Existing rows are grandfathered (see below).
+            if (Boolean.TRUE.equals(dto.getEnabled())) {
+                throw new IllegalArgumentException(
+                        "Test connection before enabling a new provider");
+            }
             TenantSocialProvider fresh = TenantSocialProvider.builder()
                     .tenant(tenant)
                     .provider(dto.getProvider())
@@ -335,7 +345,9 @@ public class TenantService {
                     .assertedAmr(mergedAmr)
                     .requiredHd(mergedHd)
                     .allowedTids(mergedTids)
-                    .enabled(dto.getEnabled() == null ? true : dto.getEnabled())
+                    // Starts disabled: verify-before-enable (WF-38). The explicit
+                    // enabled=true case was refused above; null/false both land here.
+                    .enabled(false)
                     .build();
             TenantSocialProvider saved = providerRepository.save(fresh);
             auditService.recordAdmin(AuditEventTypes.SOCIAL_PROVIDER_UPSERT, currentActor(),
@@ -358,11 +370,55 @@ public class TenantService {
         existing.setAssertedAmr(mergedAmr);
         existing.setRequiredHd(mergedHd);
         existing.setAllowedTids(mergedTids);
-        if (dto.getEnabled() != null) existing.setEnabled(dto.getEnabled());
+        if (dto.getEnabled() != null) {
+            // A broken provider cannot be (re-)enabled until a successful Test
+            // connection clears it (WF-38). Existing never-broken rows are
+            // grandfathered — this does not demand a verify of what already works.
+            if (Boolean.TRUE.equals(dto.getEnabled()) && Boolean.TRUE.equals(existing.getBroken())) {
+                throw new IllegalArgumentException(
+                        "This provider is marked broken — run Test connection before enabling it");
+            }
+            existing.setEnabled(dto.getEnabled());
+        }
         auditService.recordAdmin(AuditEventTypes.SOCIAL_PROVIDER_UPSERT, currentActor(),
                 AuditEventTypes.TARGET_SOCIAL_PROVIDER, String.valueOf(existing.getId()),
                 AuditService.meta("tenant", tenant.getSlug(), "provider", existing.getProvider().name(), "created", false));
         return toDto(existing, tenant.getSlug());
+    }
+
+    /**
+     * Run Test connection (WF-38) for one social provider. A success clears the
+     * broken flag and stamps {@code lastVerifiedAt}; a failure marks it broken
+     * (so sign-in withholds it) and records why. Returns the updated provider so
+     * the admin screen can show the outcome.
+     */
+    @Transactional
+    public SocialProviderDto verifyProvider(Long tenantId, SocialProviderType provider) {
+        tenantAccessor.requireTenantAdmin();
+        if (provider == null) throw new IllegalArgumentException("provider is required");
+        Tenant tenant = tenantRepository.findById(tenantId)
+                .orElseThrow(() -> new EntityNotFoundException("Tenant " + tenantId + " not found"));
+        tenantAccessor.requireSameTenant(tenant.getId());
+        TenantSocialProvider row = providerRepository.findByTenantIdAndProvider(tenantId, provider)
+                .orElseThrow(() -> new EntityNotFoundException(
+                        "Provider " + provider + " not configured for tenant " + tenantId));
+
+        ProviderVerifier.Outcome outcome = providerVerifier.verify(row);
+        if (outcome.ok()) {
+            row.setBroken(false);
+            row.setLastVerifiedAt(LocalDateTime.now());
+            row.setLastVerifyError(null);
+        } else {
+            row.setBroken(true);
+            String err = outcome.error();
+            row.setLastVerifyError(err == null ? "verification failed"
+                    : err.substring(0, Math.min(err.length(), 512)));
+        }
+        auditService.recordAdmin(AuditEventTypes.SOCIAL_PROVIDER_VERIFY, currentActor(),
+                AuditEventTypes.TARGET_SOCIAL_PROVIDER, String.valueOf(row.getId()),
+                AuditService.meta("tenant", tenant.getSlug(), "provider", provider.name(),
+                        "ok", String.valueOf(outcome.ok())));
+        return toDto(row, tenant.getSlug());
     }
 
     @Transactional
@@ -452,11 +508,17 @@ public class TenantService {
     public List<SocialProviderDto> listEnabledProvidersForSlug(String slug) {
         Tenant t = tenantRepository.findBySlug(slug)
                 .orElseThrow(() -> new EntityNotFoundException("Tenant " + slug + " not found"));
-        return providerRepository.findByTenantIdAndEnabledTrue(t.getId()).stream()
+        return providerRepository.findByTenantIdAndEnabledTrueAndBrokenFalse(t.getId()).stream()
                 .map(p -> {
                     SocialProviderDto d = toDto(p, t.getSlug());
                     d.setClientId(null);
                     d.setClientSecret(null);
+                    // Internal operational state the login page has no business
+                    // with: the secret hint, whether it is broken, when it was
+                    // verified. This endpoint is public and unauthenticated.
+                    d.setClientSecretHint(null);
+                    d.setBroken(null);
+                    d.setLastVerifiedAt(null);
                     // A login page has no business knowing what the server will
                     // assert about an upstream, nor which organisation is
                     // required to get in: the first is an internal trust
@@ -530,13 +592,26 @@ public class TenantService {
                 .provider(p.getProvider())
                 .displayName(p.getDisplayName())
                 .clientId(p.getClientId())
+                .clientSecretHint(secretHint(p.getClientSecret()))
                 .scopes(p.getScopes())
                 .assertedAmr(p.getAssertedAmr())
                 .requiredHd(p.getRequiredHd())
                 .allowedTids(p.getAllowedTids())
                 .enabled(p.getEnabled())
+                .broken(p.getBroken())
+                .lastVerifiedAt(p.getLastVerifiedAt())
                 .registrationId(tenantSlug + "-" + p.getProvider().name().toLowerCase())
                 .build();
+    }
+
+    /**
+     * The last 4 characters of a saved secret, for the "saved, ending in …"
+     * hint (WF-38). Never the whole value; null when there is no secret or it
+     * is too short to hint without effectively revealing it.
+     */
+    private static String secretHint(String secret) {
+        if (secret == null || secret.length() < 6) return null;
+        return secret.substring(secret.length() - 4);
     }
 
     private String requireSlug(String slug) {

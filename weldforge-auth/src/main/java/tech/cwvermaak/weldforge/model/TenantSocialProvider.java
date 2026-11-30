@@ -88,6 +88,24 @@ public class TenantSocialProvider {
     @Column(name = "allowed_tids", length = 1024)
     private String allowedTids;
 
+    /**
+     * True once this provider's credentials have been refused — by an admin
+     * Test connection (WF-38), or in use. A broken provider is withheld from the
+     * public sign-in list and cannot be (re-)enabled until a successful verify
+     * clears it, so sign-in stops offering it rather than failing at it.
+     */
+    @Column(nullable = false)
+    @Builder.Default
+    private Boolean broken = false;
+
+    /** When Test connection last succeeded, or null if never verified. */
+    @Column(name = "last_verified_at")
+    private LocalDateTime lastVerifiedAt;
+
+    /** Why the last verify failed (for the admin), or null. Never a secret. */
+    @Column(name = "last_verify_error", length = 512)
+    private String lastVerifyError;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -100,6 +118,7 @@ public class TenantSocialProvider {
         if (createdAt == null) createdAt = now;
         updatedAt = now;
         if (enabled == null) enabled = true;
+        if (broken == null) broken = false;
     }
 
     @PreUpdate

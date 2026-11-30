@@ -162,6 +162,18 @@ public class TenantController {
         return ResponseEntity.noContent().build();
     }
 
+    /**
+     * Test connection (WF-38): reach the provider and record the result. A
+     * success clears the broken flag and is the gate that lets the provider be
+     * enabled; a failure marks it broken so sign-in withholds it.
+     */
+    @PostMapping("/{id}/social-providers/{provider}/test-connection")
+    public ResponseEntity<SocialProviderDto> testSocialProvider(
+            @PathVariable Long id,
+            @PathVariable SocialProviderType provider) {
+        return ResponseEntity.ok(tenantService.verifyProvider(id, provider));
+    }
+
     // -- SAML providers -----------------------------------------------
 
     @GetMapping("/{id}/saml-providers")
