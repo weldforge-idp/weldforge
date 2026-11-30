@@ -22,7 +22,8 @@ import {
   Tenant,
   TenantService,
   PasswordPolicyOverride,
-  ResolvedPasswordPolicy
+  ResolvedPasswordPolicy,
+  ProviderDescriptor
 } from '../../core/services/tenant.service';
 import { OidcClient, OidcClientService } from '../../core/services/oidc-client.service';
 import {
@@ -36,6 +37,7 @@ import { environment } from '../../../environments/environment';
 import { originsFor, needsWebOrigin } from '../../core/oidc-origins';
 import { apiErrorMessage } from '../../core/api-error';
 import { FieldInfoComponent } from '../../shared/field-info/field-info.component';
+import { ProviderFormComponent } from '../../shared/provider-form/provider-form.component';
 
 interface BrandingDraft {
   registrationEnabled: boolean;
@@ -94,7 +96,7 @@ interface TenantRow extends Tenant {
     MatCardModule, MatTableModule, MatButtonModule, MatIconModule,
     MatFormFieldModule, MatInputModule, MatSelectModule, MatSlideToggleModule,
     MatExpansionModule, MatChipsModule, MatSnackBarModule,
-    FieldInfoComponent,
+    FieldInfoComponent, ProviderFormComponent,
   ],
   template: `
     <div class="wf-page">
@@ -193,95 +195,22 @@ interface TenantRow extends Tenant {
 
               <div class="wf-add-provider">
                 <h5>Add or update provider</h5>
-                <!-- autocomplete and non-credential name attributes on the
-                     id/secret pair below are load-bearing, not decoration.
-                     Without them Chrome sees a text input followed by a
-                     type="password" input on sso.weldforge.org -- a host it
-                     holds the admin's own saved password for -- and treats
-                     this as a sign-in form. It then fills both fields, and
-                     clicking into either pops the account picker and rewrites
-                     them, which is what was reported on 2026-10-11: "why does
-                     this clear when I click in the Client ID field".
-                     Worse than the nuisance: it offers to SAVE whatever is
-                     typed as the admin's weldforge.org password, so pasting a
-                     tenant's OAuth client secret here could overwrite the
-                     admin's own stored credential with it.
-                     Chrome ignores autocomplete="off" on a password input but
-                     honours "new-password", which is why the secret uses that
-                     rather than "off". -->
-                <div class="wf-grid">
-                  <mat-form-field appearance="outline">
-                    <mat-label>Provider</mat-label>
-                    <mat-select [(ngModel)]="t.draft!.provider">
-                      <mat-option *ngFor="let opt of providerTypes" [value]="opt">{{ opt }}</mat-option>
-                    </mat-select>
-                  </mat-form-field>
-                  <mat-form-field appearance="outline">
-                    <mat-label>Client ID</mat-label>
-                    <input matInput [(ngModel)]="t.draft!.clientId"
-                           name="wf-oidc-client-id" autocomplete="off">
-                  </mat-form-field>
-                  <mat-form-field appearance="outline">
-                    <mat-label>Client Secret</mat-label>
-                    <input matInput type="password" [(ngModel)]="t.draft!.clientSecret"
-                           name="wf-oidc-client-secret" autocomplete="new-password"
-                           placeholder="leave blank to keep existing">
-                  </mat-form-field>
-                  <mat-form-field appearance="outline">
-                    <mat-label>Scopes (override)</mat-label>
-                    <input matInput [(ngModel)]="t.draft!.scopes" placeholder="openid profile email">
-                  </mat-form-field>
-                  <mat-form-field appearance="outline">
-                    <mat-label>Button label</mat-label>
-                    <input matInput [(ngModel)]="t.draft!.displayName">
-                  </mat-form-field>
-                </div>
-                <!-- Asserted authentication strength. Deliberately below the
-                     fold of the ordinary fields and deliberately wordy: this
-                     is the only control in the portal that makes WeldForge
-                     state something it has not verified. -->
-                <details class="wf-assert">
-                  <summary>Asserted authentication strength (advanced)</summary>
-                  <p class="sub">
-                    Google returns no <code>amr</code> claim, so WeldForge cannot verify how
-                    somebody authenticated upstream — it can only be configured to
-                    <em>assert</em> it. Leave both blank (the default) and a session from this
-                    provider carries no <code>amr</code>, which a relying party gating on a
-                    phishing-resistant factor will correctly refuse.
-                  </p>
-                  <p class="sub">
-                    Two-factor is a property of a Google <strong>account</strong>, not of the
-                    Google provider: asserting <code>hwk</code> asserts it for everyone who
-                    signs in here, including an account with only a password. So asserting
-                    <code>hwk</code> or <code>swk</code> requires a hosted domain, whose 2FA
-                    enforcement you control in Workspace admin. Accounts with no
-                    <code>hd</code> — every personal Gmail — are then refused.
-                  </p>
-                  <div class="wf-grid">
-                    <mat-form-field appearance="outline">
-                      <mat-label>Asserted amr</mat-label>
-                      <input matInput [(ngModel)]="t.draft!.assertedAmr"
-                             placeholder="blank, or e.g. hwk mfa">
-                      <mat-hint>Space-separated. otp, sms, hwk, swk, mfa. Never pwd.</mat-hint>
-                    </mat-form-field>
-                    <mat-form-field appearance="outline">
-                      <mat-label>Required hosted domain (hd)</mat-label>
-                      <input matInput [(ngModel)]="t.draft!.requiredHd"
-                             placeholder="e.g. cwvermaak.tech">
-                      <mat-hint>Required when asserting hwk or swk.</mat-hint>
-                    </mat-form-field>
-                  </div>
-                </details>
-                @if (t.draft!.provider === 'MICROSOFT') {
-                  <mat-form-field appearance="outline" style="width: 100%">
-                    <mat-label>Allowed Microsoft directories (tenant ids)</mat-label>
-                    <input matInput [(ngModel)]="t.draft!.allowedTids"
-                           placeholder="e.g. 72f988bf-86f1-41af-91ab-2d7cd011db47">
-                    <mat-hint>Space-separated directory ids. Blank admits accounts from any Microsoft directory.</mat-hint>
-                  </mat-form-field>
+                <mat-form-field appearance="outline" class="wf-pf-field">
+                  <mat-label>Provider</mat-label>
+                  <mat-select [(ngModel)]="t.draft!.provider">
+                    <mat-option *ngFor="let opt of providerTypes" [value]="opt">{{ opt }}</mat-option>
+                  </mat-select>
+                </mat-form-field>
+                <!-- Every field below is drawn from the provider-type descriptor
+                     (WF-37): Microsoft's directory ids and Google's hosted domain
+                     are showWhen-guarded fields, not screen code, so a new social
+                     type needs no change here. The secret field's autocomplete is
+                     load-bearing (the 2026-10-11 Chrome report) — see
+                     ProviderFormComponent for why. -->
+                @if (descriptorFor(t.draft!.provider); as desc) {
+                  <app-provider-form [descriptor]="desc" [model]="t.draft!"></app-provider-form>
                 }
                 <div class="wf-actions">
-                  <mat-slide-toggle [(ngModel)]="t.draft!.enabled">Enabled</mat-slide-toggle>
                   <span class="spacer"></span>
                   <button mat-raised-button color="primary" (click)="saveProvider(t)">Save Provider</button>
                 </div>
@@ -1301,6 +1230,22 @@ export class TenantsComponent implements OnInit {
   providerTypes = SUPPORTED_PROVIDERS;
 
   /**
+   * The social provider-type catalogue (WF-37), fetched once. A signal because
+   * this page is zoneless — an HTTP callback that only mutated a field would
+   * schedule no change detection and the forms would never draw. Each form is
+   * rendered from the matching descriptor, so a new social type needs no code
+   * here.
+   */
+  socialDescriptors = signal<ProviderDescriptor[]>([]);
+
+  /** The descriptor for a selected social provider type, matched by its id. */
+  descriptorFor(provider: SocialProviderType | undefined): ProviderDescriptor | undefined {
+    if (!provider) return undefined;
+    const id = provider.toLowerCase();
+    return this.socialDescriptors().find(d => d.type === id);
+  }
+
+  /**
    * Deployment-wide password baseline, fetched once. A signal rather than a
    * plain field because this page is zoneless — an HTTP callback that only
    * mutates a field schedules no change detection, and the policy table would
@@ -1371,6 +1316,12 @@ export class TenantsComponent implements OnInit {
 
   ngOnInit() {
     this.refresh();
+    this.api.providerTypes('social-sign-in').subscribe({
+      next: d => this.socialDescriptors.set(d),
+      // Non-fatal: if the catalogue can't load, the provider form simply shows
+      // nothing rather than failing the whole Tenants page.
+      error: () => this.socialDescriptors.set([]),
+    });
     this.api.passwordPolicyBaseline().subscribe({
       next: b => this.passwordBaseline.set(b),
       // Non-fatal: the table still renders, the baseline column shows "—".

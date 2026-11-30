@@ -143,6 +143,45 @@ export interface SamlProvider {
   spMetadataUrl?: string;
 }
 
+/** How the admin portal renders one {@link ProviderField}. Mirrors the backend enum. */
+export type ProviderFieldKind = 'text' | 'select' | 'number' | 'boolean' | 'textarea' | 'file';
+
+/**
+ * One input a provider type asks a tenant admin to fill in (WF-37). The portal
+ * draws the whole configuration form from a descriptor's field list, so a
+ * per-type special case (Microsoft's directory ids, Google's hosted domain) is
+ * a field with {@link showWhen} rather than code on the screen.
+ */
+export interface ProviderField {
+  key: string;
+  label: string;
+  kind: ProviderFieldKind;
+  secret: boolean;
+  required: boolean;
+  pattern?: string;
+  options?: string[];
+  help?: string;
+  /** Guard such as `type == microsoft`; absent means always shown. */
+  showWhen?: string;
+}
+
+export interface ProviderVerify {
+  supported: boolean;
+  summary?: string;
+}
+
+/** A provider type declaring itself in code — the server builds these (WF-37). */
+export interface ProviderDescriptor {
+  kind: string;
+  type: string;
+  name: string;
+  summary?: string;
+  docsUrl?: string;
+  capabilities: Record<string, unknown>;
+  fields: ProviderField[];
+  verify: ProviderVerify;
+}
+
 @Injectable({ providedIn: 'root' })
 export class TenantService {
   private url = `${environment.apiBaseUrl}/api/admin/tenants`;
@@ -189,6 +228,16 @@ export class TenantService {
   effectivePasswordPolicy(slug: string): Observable<ResolvedPasswordPolicy> {
     return this.http.get<ResolvedPasswordPolicy>(
       `${this.publicUrl}/${encodeURIComponent(slug)}/password-policy`);
+  }
+
+  /**
+   * The code-side catalogue of provider types for a kind (WF-37) — the fields
+   * each type asks for, so the portal renders its form without per-type code.
+   * Pure metadata, the same for every tenant; carries no secret value.
+   */
+  providerTypes(kind: string): Observable<ProviderDescriptor[]> {
+    return this.http.get<ProviderDescriptor[]>(
+      `${environment.apiBaseUrl}/api/admin/provider-types`, { params: { kind } });
   }
 
   listProviders(tenantId: number): Observable<SocialProvider[]> {
