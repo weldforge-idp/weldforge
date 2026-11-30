@@ -77,7 +77,7 @@ import { ProviderDescriptor, ProviderField } from '../../core/services/tenant.se
                 <mat-label>{{ field.label }}</mat-label>
                 <input matInput [type]="field.secret ? 'password' : 'text'"
                        [(ngModel)]="model[field.key]" [ngModelOptions]="{ standalone: true }"
-                       [required]="field.required" [pattern]="field.pattern || null"
+                       [required]="field.required" [attr.pattern]="field.pattern || null"
                        [name]="nameFor(field)"
                        [attr.autocomplete]="field.secret ? 'new-password' : 'off'"
                        [placeholder]="field.secret ? 'leave blank to keep existing' : ''">
