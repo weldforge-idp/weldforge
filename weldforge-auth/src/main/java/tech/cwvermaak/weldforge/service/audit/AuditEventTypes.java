@@ -77,6 +77,8 @@ public final class AuditEventTypes {
     public static final String SOCIAL_PROVIDER_UPSERT = "social_provider.upsert";
     public static final String SOCIAL_PROVIDER_DELETE = "social_provider.delete";
     public static final String SOCIAL_PROVIDER_VERIFY = "social_provider.verify";
+    public static final String SIGNIN_RULE_UPSERT = "signin_rule.upsert";
+    public static final String SIGNIN_RULE_DELETE = "signin_rule.delete";
     public static final String SAML_PROVIDER_UPSERT   = "saml_provider.upsert";
     public static final String SAML_PROVIDER_DELETE   = "saml_provider.delete";
 
@@ -196,4 +198,5 @@ public final class AuditEventTypes {
     public static final String TARGET_CERTIFICATE_AUTHORITY = "certificate_authority";
     public static final String TARGET_ISSUED_CERTIFICATE    = "issued_certificate";
     public static final String TARGET_CRM_PROVIDER          = "crm_provider";
+    public static final String TARGET_SIGNIN_RULE           = "signin_rule";
 }
