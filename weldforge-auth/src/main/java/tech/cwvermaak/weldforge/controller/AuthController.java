@@ -163,8 +163,11 @@ public class AuthController {
 
     @PostMapping("/reset-password")
     public ResponseEntity<Map<String, String>> resetPassword(@RequestBody Map<String, String> body) {
+        // email is optional on the wire (ordinary resets omit it); it is REQUIRED
+        // and checked server-side when the token is an invitation — see
+        // PasswordResetService.resetPassword.
         String returnTo = passwordResetService.resetPassword(
-                required(body, "token"), required(body, "newPassword"));
+                required(body, "token"), required(body, "newPassword"), body.get("email"));
         Map<String, String> resp = new HashMap<>();
         resp.put("message", "Password has been reset successfully.");
         // Present only when the reset began inside an app flow — the SPA

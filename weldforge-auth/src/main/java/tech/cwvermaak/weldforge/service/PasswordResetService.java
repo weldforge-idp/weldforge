@@ -143,8 +143,27 @@ public class PasswordResetService {
      *         user back to (the sign-in screen with the OIDC continuation), or
      *         null when there is none / the tenant has return-to-caller off.
      */
+    /**
+     * Backwards-compatible entry point for an ordinary password reset, where the
+     * accepter's email is not re-presented. Delegates with no supplied address.
+     */
     @Transactional
     public String resetPassword(String token, String newPassword) {
+        return resetPassword(token, newPassword, null);
+    }
+
+    /**
+     * Complete a password reset, or accept an invitation.
+     *
+     * @param suppliedEmail the address the accepter presents. For an invitation
+     *        (a user with no password yet) it is REQUIRED and must equal the
+     *        address the token was issued to — an invitation can only be accepted
+     *        with the email it was sent to, so possession of a forwarded or leaked
+     *        link is not enough on its own. For an ordinary reset it is optional,
+     *        but is still checked when present.
+     */
+    @Transactional
+    public String resetPassword(String token, String newPassword, String suppliedEmail) {
         String tokenHash = sha256Hex(token);
 
         PasswordResetToken resetToken = resetTokenRepository.findByTokenHash(tokenHash)
@@ -170,6 +189,25 @@ public class PasswordResetService {
         // it would verify the new address on the strength of the old one.
         if (!MailedTokens.stillAddressedTo(resetToken.getEmail(), user)) {
             throw new IllegalArgumentException("Invalid or expired reset token");
+        }
+
+        // An invitation can only be accepted with the email it was sent to.
+        // A user who has no password yet is accepting an invitation (or setting
+        // a first password): the person must present the address the token was
+        // issued to, so a forwarded or leaked invite link is not, by itself,
+        // enough to claim the account — which may carry a pre-assigned role or
+        // even super-admin. An ordinary reset (the account already has a
+        // password) does not require it, but a mismatch is still refused.
+        boolean acceptingInvitation = user.getPassword() == null;
+        if (acceptingInvitation) {
+            if (!emailMatchesToken(suppliedEmail, resetToken.getEmail())) {
+                throw new IllegalArgumentException(
+                        "This invitation can only be accepted with the email address it was sent to");
+            }
+        } else if (suppliedEmail != null && !suppliedEmail.isBlank()
+                && !emailMatchesToken(suppliedEmail, resetToken.getEmail())) {
+            throw new IllegalArgumentException(
+                    "That email address does not match this reset link");
         }
 
         passwordPolicyService.validate(newPassword, user.getTenant());
@@ -219,6 +257,12 @@ public class PasswordResetService {
     }
 
     // ---- internals ---------------------------------------------------
+
+    /** Case-insensitive, whitespace-tolerant match of the presented address to the token's. */
+    private static boolean emailMatchesToken(String suppliedEmail, String tokenEmail) {
+        if (suppliedEmail == null || suppliedEmail.isBlank() || tokenEmail == null) return false;
+        return suppliedEmail.trim().equalsIgnoreCase(tokenEmail.trim());
+    }
 
     private static String tenantLabel(Tenant tenant) {
         return tenant.getDisplayName() != null && !tenant.getDisplayName().isBlank()
