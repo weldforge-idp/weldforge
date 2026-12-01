@@ -1,0 +1,28 @@
+# Trivy suppressions for the CI dependency-vulnerability gate (see
+# .github/workflows/ci.yml, job "security", and WF-55 / Dewald's
+# Layer-3 control in docs/security/britelink-uam-security-layers.md).
+#
+# Each entry MUST carry: the CVE id, WHY it does not apply (not
+# reachable, no fix, dev-only, accepted risk), WHO accepted it, and a
+# REVIEW-BY date. An undated, unexplained suppression is a silent hole
+# in the gate and will be removed on review.
+#
+# Format: one CVE id per line; justification on the comment lines above it.
+# ---------------------------------------------------------------------------
+
+# spring-webmvc CVE-2026-47884 (CRITICAL) — RCE via improper path limitation
+# in XsltView. Fixed only in Spring Framework 7.0.9; there is NO 6.2.x
+# backport, so it cannot be cleared on the Spring Boot 3.5.x line. WeldForge
+# renders no XSLT views (no XsltView / XsltViewResolver anywhere in the code
+# or config), so the vulnerable path is unreachable. Remove when the Spring
+# Boot 4 (Spring Framework 7) upgrade lands.
+# Accepted pending sign-off: Dewald van Staden. Review by 2027-03-01.
+CVE-2026-47884
+
+# spring-webmvc CVE-2026-47890 (CRITICAL) — stream corruption in Server-Sent
+# Events (SSE) with view serialization. Fixed only in Spring Framework 7.0.9;
+# no 6.2.x backport. WeldForge exposes no SSE endpoints (no SseEmitter /
+# text/event-stream producer), so the path is unreachable. Remove on the
+# Spring Boot 4 upgrade.
+# Accepted pending sign-off: Dewald van Staden. Review by 2027-03-01.
+CVE-2026-47890

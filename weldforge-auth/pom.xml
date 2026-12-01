@@ -8,7 +8,13 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.5.8</version>
+        <!-- WF-55: 3.5.8 -> 3.5.16 clears the fixable HIGH/CRITICAL CVEs
+             the new dependency-security CI gate flags. The 3.5.16 BOM
+             brings Spring Framework 6.2.19, Spring Security 6.5.11
+             (CVE-2026-22732 CRITICAL), Micrometer 1.15.12, PostgreSQL
+             42.7.11 and Spring Data 2025.0.13. Tomcat, Jackson, HttpCore5
+             and BouncyCastle still need the overrides below. -->
+        <version>3.5.16</version>
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
 
@@ -28,7 +34,40 @@
         <!-- Override Spring Boot's managed Mockito so inline/subclass mocking
              works on Java 25 (class file v69). -->
         <mockito.version>5.18.0</mockito.version>
+        <!-- WF-55 dependency-security gate overrides, on top of SB 3.5.16.
+             Tomcat: 3.5.16 manages 10.1.55 (clears CVE-2026-41293 CRITICAL)
+               but CVE-2026-53404 (HIGH) needs 10.1.56.
+             Jackson: 3.5.16 manages the 2.19.x line, which has no fix for
+               CVE-2026-54512 / CVE-2026-68494 — the fix is on 2.21.x. -->
+        <tomcat.version>10.1.56</tomcat.version>
+        <jackson-bom.version>2.21.4</jackson-bom.version>
     </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- WF-55: Spring Boot 3.5.16 manages HttpCore5 5.3.6, which
+                 carries CVE-2026-54399 and CVE-2026-54428 (both HIGH). Bump
+                 the Apache HttpComponents 5.x core + client together to the
+                 aligned 5.4.4 patch so core5 and client5 do not drift apart.
+                 dependencyManagement only takes effect on artifacts actually
+                 pulled, so pinning client5 here is a harmless alignment. -->
+            <dependency>
+                <groupId>org.apache.httpcomponents.core5</groupId>
+                <artifactId>httpcore5</artifactId>
+                <version>5.4.4</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.httpcomponents.core5</groupId>
+                <artifactId>httpcore5-h2</artifactId>
+                <version>5.4.4</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.httpcomponents.client5</groupId>
+                <artifactId>httpclient5</artifactId>
+                <version>5.4.4</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <dependencies>
         <dependency>
@@ -105,15 +144,17 @@
         <!-- Bouncy Castle — explicit pin for PKI module (PRD §3.6).
              Comes transitively via OpenSAML, but we pin it so the version
              doesn't drift out from under us. -->
+        <!-- WF-55: 1.80 -> 1.85 clears CVE-2025-14813 (CRITICAL) and
+             CVE-2026-13506 (HIGH). Not Spring-Boot-managed, so pinned here. -->
         <dependency>
             <groupId>org.bouncycastle</groupId>
             <artifactId>bcprov-jdk18on</artifactId>
-            <version>1.80</version>
+            <version>1.85</version>
         </dependency>
         <dependency>
             <groupId>org.bouncycastle</groupId>
             <artifactId>bcpkix-jdk18on</artifactId>
-            <version>1.80</version>
+            <version>1.85</version>
         </dependency>
         <!-- Resilience4j circuit breakers (PRD AVL-04) -->
         <dependency>
