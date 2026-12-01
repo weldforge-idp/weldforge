@@ -96,6 +96,8 @@ describe('TenantsComponent — row-scoped OIDC clients and SAML SPs', () => {
             listSamlProviders: vi.fn().mockReturnValue(of([])),
             // Called on init to drive the descriptor-rendered social form (WF-37).
             providerTypes: vi.fn().mockReturnValue(of([])),
+            // Loaded on row expand for home-realm routing (WF-40).
+            listSignInRules: vi.fn().mockReturnValue(of([])),
             // Both are called on init / row expand. Stubbed with the shipped
             // defaults so the password-policy section renders like production.
             passwordPolicyBaseline: vi.fn().mockReturnValue(of({

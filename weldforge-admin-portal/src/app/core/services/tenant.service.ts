@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 
 export type SocialProviderType =
@@ -190,6 +191,25 @@ export interface ProviderDescriptor {
   verify: ProviderVerify;
 }
 
+/** Where a home-realm routing rule points (WF-40). */
+export type SignInTargetKind = 'SAML' | 'SOCIAL';
+
+/**
+ * One home-realm-discovery rule (WF-40): an email domain routed straight to a
+ * named provider on the sign-in page, first match by rank. `targetRef` is the
+ * SAML providerKey or the social provider type.
+ */
+export interface SignInRule {
+  id?: number;
+  rank?: number;
+  emailDomain: string;
+  targetKind: SignInTargetKind;
+  targetRef: string;
+  enabled?: boolean;
+  /** UI-only transient: a draft row being edited. Never sent. */
+  _draft?: boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class TenantService {
   private url = `${environment.apiBaseUrl}/api/admin/tenants`;
@@ -271,6 +291,30 @@ export class TenantService {
 
   publicProviders(slug: string): Observable<SocialProvider[]> {
     return this.http.get<SocialProvider[]>(`${this.publicUrl}/${slug}/social-providers`);
+  }
+
+  // ---- Sign-in routing rules (home-realm discovery, WF-40) --------
+
+  listSignInRules(tenantId: number): Observable<SignInRule[]> {
+    return this.http.get<SignInRule[]>(`${this.url}/${tenantId}/signin-rules`);
+  }
+
+  upsertSignInRule(tenantId: number, rule: SignInRule): Observable<SignInRule> {
+    return this.http.post<SignInRule>(`${this.url}/${tenantId}/signin-rules`, rule);
+  }
+
+  deleteSignInRule(tenantId: number, ruleId: number): Observable<void> {
+    return this.http.delete<void>(`${this.url}/${tenantId}/signin-rules/${ruleId}`);
+  }
+
+  /**
+   * "Try it": which rule wins for an email, without a live sign-in. The server
+   * answers 204 (→ null here) when no rule matches, meaning "show the normal list".
+   */
+  previewSignInRule(tenantId: number, email: string): Observable<SignInRule | null> {
+    return this.http.get<SignInRule>(`${this.url}/${tenantId}/signin-rules/preview`,
+      { params: { email }, observe: 'response' }).pipe(
+        map(resp => resp.status === 204 ? null : resp.body));
   }
 
   // ---- SAML providers ---------------------------------------------
