@@ -35,12 +35,20 @@
              works on Java 25 (class file v69). -->
         <mockito.version>5.18.0</mockito.version>
         <!-- WF-55 dependency-security gate overrides, on top of SB 3.5.16.
-             Tomcat: 3.5.16 manages 10.1.55 (clears CVE-2026-41293 CRITICAL)
-               but CVE-2026-53404 (HIGH) needs 10.1.56.
-             Jackson: 3.5.16 manages the 2.19.x line, which has no fix for
-               CVE-2026-54512 / CVE-2026-68494 — the fix is on 2.21.x. -->
-        <tomcat.version>10.1.56</tomcat.version>
-        <jackson-bom.version>2.21.4</jackson-bom.version>
+             Pinned to the latest patch of each supported line so the gate
+             clears every fixable HIGH/CRITICAL, not just the one a stale
+             advisory named: the version a CVE was "fixed in" can itself
+             carry later CVEs.
+             Tomcat stays on 10.1.x — Spring Boot 3.5 is Jakarta EE 10;
+               Tomcat 11.x (EE 11) is NOT compatible. 10.1.62 clears
+               CVE-2026-41293/53404/65182/65637/65905/68525.
+             Jackson 2.21.9 (3.5.16 manages 2.19.x, no fix there) clears
+               CVE-2026-54512/68494/89407/89425/68497/91776/91777.
+             PostgreSQL 42.7.15 (3.5.16 manages 42.7.11) clears
+               CVE-2026-42198/54291. -->
+        <tomcat.version>10.1.62</tomcat.version>
+        <jackson-bom.version>2.21.9</jackson-bom.version>
+        <postgresql.version>42.7.15</postgresql.version>
     </properties>
 
     <dependencyManagement>
