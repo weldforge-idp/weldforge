@@ -42,6 +42,7 @@ public class LicenseService {
     private final TenantRepository tenantRepository;
     private final UserRepository userRepository;
     private final AuditService auditService;
+    private final EntitlementService entitlementService;
 
     /**
      * Create a pool for (tenant, product), or top up the tenant's existing
@@ -131,6 +132,9 @@ public class LicenseService {
                 .user(user)
                 .assignedBy(actor)
                 .build());
+
+        // A live seat grants the product's entitlement (WF-60).
+        entitlementService.grantFor(assignment);
 
         auditService.log(AuditEvent.builder()
                 .eventType(AuditEventTypes.LICENSE_SEAT_ASSIGNED)
