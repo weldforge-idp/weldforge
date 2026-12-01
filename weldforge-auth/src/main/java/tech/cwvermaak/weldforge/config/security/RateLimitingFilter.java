@@ -48,6 +48,9 @@ public class RateLimitingFilter extends OncePerRequestFilter {
     private static final Map<String, Bucket4jEndpoint> ROUTES = Map.ofEntries(
             Map.entry("/api/auth/login",               Bucket4jEndpoint.LOGIN),
             Map.entry("/api/auth/register",            Bucket4jEndpoint.REGISTER),
+            // Self-service trial sign-up creates a whole tenant; limit it at
+            // least as tightly as a user registration, per IP.
+            Map.entry("/api/public/signup",            Bucket4jEndpoint.REGISTER),
             Map.entry("/api/auth/mfa/verify",          Bucket4jEndpoint.MFA_VERIFY),
             // B-AUTH-3: throttle account-recovery + SMS-send (email-abuse /
             // SendGrid-quota exhaustion / SMS toll-fraud).

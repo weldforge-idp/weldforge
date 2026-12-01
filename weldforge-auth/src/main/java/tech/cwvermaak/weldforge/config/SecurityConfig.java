@@ -222,6 +222,10 @@ public class SecurityConfig {
                                 // Stripe. No app-authorisation header because
                                 // the caller is a browser.
                                 "/api/public/orders/**",
+                                // Self-service trial sign-up: anonymous, browser/agent
+                                // facing, provisions a live tenant immediately. Rate
+                                // limited per IP by RateLimitingFilter.
+                                "/api/public/signup", "/api/public/signup/**",
                                 // Payment gateway webhooks — authenticated by
                                 // their own signature header (Stripe-Signature,
                                 // Paddle-Signature, etc.) verified per-gateway

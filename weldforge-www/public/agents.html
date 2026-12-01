@@ -522,13 +522,31 @@ curl -X POST $HOST/api/admin/tenants/$TENANT_ID/ldap-providers/$ID/test-connecti
     <div class="container">
         <h2>Flow B — Onboard a new tenant</h2>
         <p class="lead">
-            Creating a tenant is a privileged operation. You need a
-            <code>wf_svc_*</code> service-account token with the
-            <code>SUPER_ADMIN</code> role. The bootstrap chain looks like
-            this:
+            The fastest way to get a working tenant is the <strong>free
+            self-service trial</strong> — one anonymous call, no payment, no API
+            key and no operator. The privileged <code>POST /api/admin/tenants</code>
+            path (needing a <code>SUPER_ADMIN</code> <code>wf_svc_*</code> token)
+            is for self-hosted installs and operators adding tenants to an
+            existing deployment.
         </p>
 
-        <h3>B.1 — Hosted platform (sso.weldforge.org)</h3>
+        <h3>B.0 — Free self-service trial (fastest, hosted)</h3>
+        <p style="color: var(--ink-dim);">One call creates a live tenant and its first admin. No <code>x-app-authorization</code>; rate-limited per IP.</p>
+        <pre><code>curl -sS -X POST https://sso.weldforge.org/api/public/signup \
+    -H "Content-Type: application/json" \
+    -d '{
+      "organisation": "Acme (Pty) Ltd",
+      "tenantSlug": "acme",
+      "contactName": "Alice",
+      "contactEmail": "alice@acme.test",
+      "termsAccepted": true
+    }'</code></pre>
+        <p style="color: var(--ink-dim);">
+            Returns <code>{tenantSlug, adminEmail, signInUrl, trialEndsAt, message}</code> and emails the admin a link to set a password.
+            <strong>The admin must enter that same <code>contactEmail</code> to accept the invitation</strong> (an invite can only be accepted with the address it was sent to), then signs in at <code>signInUrl</code>. The slug follows the usual rules (reserved labels + holdback), so a 400 naming the slug means pick another. Once signed in, continue with <a href="#integrate">Flow A</a> to register your application.
+        </p>
+
+        <h3>B.1 — Paid subscription (hosted)</h3>
         <ol style="padding-left: 1.25rem; color: var(--ink-dim);">
             <li style="margin-bottom: .5rem;"><strong>Start at the sign-up funnel, not by email:</strong> <code>POST https://sso.weldforge.org/api/public/orders</code>. No API key, browser-facing. It records the order and reserves your slug. See <a href="#hosted-signup">Subscribing to the hosted service</a> for the request body and the <code>nextStep</code> branch.</li>
             <li style="margin-bottom: .5rem;">Branch on <code>nextStep</code>, never on whether <code>checkoutUrl</code> is present. <code>CHECKOUT</code> means pay and the tenant is created once funds clear. <code>MANUAL_FOLLOW_UP</code> means the order is recorded and the operator completes provisioning — self-serve card checkout is not live yet, so this is the current outcome.</li>
