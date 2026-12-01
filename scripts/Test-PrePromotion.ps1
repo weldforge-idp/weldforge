@@ -254,6 +254,22 @@ if ($r.Status -eq 200) {
         ($ref -eq 'same-origin') `
         "got '$ref'" `
         "no-referrer makes browsers send Origin: null on same-origin POSTs and breaks the consent form. Anything else here means the edge middleware is overwriting the app's header."
+
+    # WF-57 (Layer 3): the Server / X-Powered-By headers must not leak the
+    # server software or version. Spring Boot emits no X-Powered-By and embedded
+    # Tomcat no Server header; this confirms the edge (Traefik) adds neither. A
+    # value carrying a version number is the real tell -- it names a stack and a
+    # patch level to an attacker.
+    $server = if ($r.Headers.ContainsKey('Server')) { ($r.Headers['Server'] -join ' ') } else { '' }
+    Assert-Check "Server header does not leak server software/version" `
+        ([string]::IsNullOrWhiteSpace($server) -or $server -notmatch '\d') `
+        "got '$server'" `
+        "Tomcat/Spring Boot send none; a value here (especially with a version) means the edge or a proxy added it. Strip it at the Traefik middleware."
+    $xpb = if ($r.Headers.ContainsKey('X-Powered-By')) { ($r.Headers['X-Powered-By'] -join ' ') } else { '' }
+    Assert-Check "X-Powered-By is absent" `
+        ([string]::IsNullOrWhiteSpace($xpb)) `
+        "got '$xpb'" `
+        "Names the framework to an attacker for free; it should never be present."
 }
 
 # ---------------------------------------------------------------------------
