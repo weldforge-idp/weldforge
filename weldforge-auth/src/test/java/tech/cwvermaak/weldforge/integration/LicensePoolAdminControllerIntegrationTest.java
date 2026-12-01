@@ -35,30 +35,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** HTTP-layer test for the licensing admin API + the LICENSING_MANAGER guard (WF-62). */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Testcontainers
 @EnabledIfSystemProperty(named = "tests.integration", matches = "true")
 @DisplayName("Licensing admin API: LICENSING_MANAGER may manage seats; READ_ONLY is refused")
-class LicensePoolAdminControllerIntegrationTest {
-
-    @Container
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine")
-            .withDatabaseName("weldforge_test").withUsername("test").withPassword("test");
-
-    @DynamicPropertySource
-    static void datasource(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-        registry.add("spring.datasource.username", POSTGRES::getUsername);
-        registry.add("spring.datasource.password", POSTGRES::getPassword);
-        registry.add("app.crypto.secret", () -> "ci-only-crypto-secret-0123456789abcdef");
-        registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
-        registry.add("app.security.password.breach-check.enabled", () -> "false");
-    }
-
-    @BeforeAll
-    static void dockerOrSkip() {
-        assumeTrue(System.getProperty("tests.integration", "false").equals("true"),
-                "Set -Dtests.integration=true to enable Postgres integration tests");
-    }
+class LicensePoolAdminControllerIntegrationTest extends LicensingIntegrationTestBase {
 
     @Autowired MockMvc mvc;
     @Autowired TenantRepository tenants;

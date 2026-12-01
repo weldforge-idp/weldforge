@@ -39,32 +39,9 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * exhaustion, duplicate refusal and release all keep seats_used correct.
  */
 @SpringBootTest
-@Testcontainers
 @EnabledIfSystemProperty(named = "tests.integration", matches = "true")
 @DisplayName("Licensing: atomic seat claim, exhaustion, release")
-class LicenseServiceIntegrationTest {
-
-    @Container
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine")
-            .withDatabaseName("weldforge_test")
-            .withUsername("test")
-            .withPassword("test");
-
-    @DynamicPropertySource
-    static void datasource(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-        registry.add("spring.datasource.username", POSTGRES::getUsername);
-        registry.add("spring.datasource.password", POSTGRES::getPassword);
-        registry.add("app.crypto.secret", () -> "ci-only-crypto-secret-0123456789abcdef");
-        registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
-        registry.add("app.security.password.breach-check.enabled", () -> "false");
-    }
-
-    @BeforeAll
-    static void dockerOrSkip() {
-        assumeTrue(System.getProperty("tests.integration", "false").equals("true"),
-                "Set -Dtests.integration=true to enable Postgres integration tests");
-    }
+class LicenseServiceIntegrationTest extends LicensingIntegrationTestBase {
 
     @Autowired private LicenseService licenseService;
     @Autowired private ProductRepository productRepository;
