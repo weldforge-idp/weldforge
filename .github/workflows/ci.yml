@@ -117,27 +117,25 @@ jobs:
   # Document and time-box suppressions in .trivyignore, never here.
   security:
     name: Security — dependency vulnerabilities
+    # Reuse the Maven cache the backend job populates. Its `mvn verify`
+    # resolves the whole tree into ~/.m2 (and tolerates a transitive
+    # jackson-dataformat-cbor whose POM names a Jackson SNAPSHOT parent,
+    # which `dependency:go-offline` chokes on). Trivy then reads that warm
+    # cache offline — no go-offline, and no Maven Central 429 flake on a
+    # gate that must stay trustworthy.
+    needs: backend
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up JDK 25
+      - name: Set up JDK 25 (restores the warm ~/.m2 from the backend job)
         uses: actions/setup-java@v4
         with:
           distribution: liberica
           java-version: '25'
           cache: maven
-
-      # Trivy's Maven analyser resolves the transitive tree (parent POMs,
-      # the Spring BOM) and will otherwise hammer Maven Central and get a
-      # 429 — a flaky RED on a gate that must be trustworthy. Populating
-      # ~/.m2 first, then scanning offline, makes the scan read the fully
-      # resolved tree from the local cache and never touch the network.
-      - name: Warm the Maven cache (so the scan resolves offline)
-        working-directory: weldforge-auth
-        run: ./mvnw -B -ntp -q -DskipTests dependency:go-offline
 
       - name: Trivy — fail on fixable HIGH/CRITICAL dependency CVEs
         uses: aquasecurity/trivy-action@v0.36.0
