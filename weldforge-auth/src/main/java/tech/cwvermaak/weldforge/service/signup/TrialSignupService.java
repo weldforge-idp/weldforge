@@ -137,10 +137,13 @@ public class TrialSignupService {
 
         sendWelcome(email, org, setPasswordUrl, trialDays);
 
+        // Deliberately NOT .tenant(saved): AuditService.log runs in a REQUIRES_NEW
+        // transaction that cannot see this not-yet-committed tenant, so attaching
+        // the entity would fail the audit_events tenant_id FK and poison the whole
+        // sign-up. The tenant is fully traceable from targetId + the slug metadata.
         auditService.log(AuditEvent.builder()
                 .eventType(AuditEventTypes.TENANT_TRIAL_SIGNUP)
                 .actorEmail("system:trial-signup")
-                .tenant(saved)
                 .targetType(AuditEventTypes.TARGET_TENANT)
                 .targetId(String.valueOf(saved.getId()))
                 .outcome(AuditEvent.Outcome.SUCCESS)
