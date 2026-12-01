@@ -13,5 +13,6 @@ public enum SocialProviderType {
     FACEBOOK,
     APPLE,
     LINKEDIN,
-    TWITTER
+    TWITTER,
+    HUAWEI
 }

@@ -217,7 +217,7 @@ Two credentials that are easy to mix up:
 
 - [Home](https://www.weldforge.org/): product overview
 - [Workforce SSO](https://www.weldforge.org/workforce-sso.html): SAML/OIDC apps, LDAP upstream, MFA
-- [Customer Identity](https://www.weldforge.org/customer-identity.html): CIAM, registration, social login, CRM push
+- [Customer Identity](https://www.weldforge.org/customer-identity.html): CIAM, registration, social login (Google, Microsoft, Apple, GitHub, Facebook, LinkedIn, Twitter/X, Huawei ID), CRM push
 - [API & M2M Authentication](https://www.weldforge.org/api-authentication.html): scoped API keys, service accounts, OAuth 2.0 client credentials
 - [Internal PKI](https://www.weldforge.org/pki.html): per-tenant CA, CRL, OCSP
 - [Compliance & Observability](https://www.weldforge.org/compliance.html): audit log, webhooks, Prometheus, health probes

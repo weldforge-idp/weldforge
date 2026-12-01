@@ -17,6 +17,10 @@
 # AI agents that need to know how end users sign in should read /llms.txt or
 # /agents.html on this site rather than crawling the auth forms.
 #
+# Social sign-in providers supported (per-tenant, bring-your-own-keys): Google,
+# Microsoft, Apple, GitHub, Facebook, LinkedIn, Twitter/X and Huawei ID. See
+# /customer-identity.html and /llms.txt.
+#
 # /actuator/* is not routed publicly at all and there is nothing to crawl there.
 
 User-agent: *

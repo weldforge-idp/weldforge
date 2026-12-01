@@ -60,10 +60,18 @@ public class DatabaseClientRegistrationRepository implements ClientRegistrationR
         ProviderDefaults defaults = ProviderDefaults.forProvider(cfg.getProvider());
         List<String> scopes = parseScopes(cfg.getScopes(), defaults.defaultScopes());
 
+        // Most providers accept HTTP Basic for the token call; some advertise
+        // only client_secret_post and reject Basic. Honour the provider's own
+        // requirement — Huawei's discovery lists client_secret_post only.
+        ClientAuthenticationMethod authMethod =
+                cfg.getProvider() == SocialProviderType.HUAWEI
+                        ? ClientAuthenticationMethod.CLIENT_SECRET_POST
+                        : ClientAuthenticationMethod.CLIENT_SECRET_BASIC;
+
         ClientRegistration.Builder b = ClientRegistration.withRegistrationId(registrationId)
                 .clientId(cfg.getClientId())
                 .clientSecret(cfg.getClientSecret())
-                .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
+                .clientAuthenticationMethod(authMethod)
                 .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
                 .redirectUri("{baseUrl}/login/oauth2/code/{registrationId}")
                 .scope(scopes)
@@ -170,6 +178,21 @@ public class DatabaseClientRegistrationRepository implements ClientRegistrationR
                         null,
                         "id",
                         List.of("tweet.read", "users.read"));
+                // Huawei ID (Huawei Account Kit). OIDC: claims ride in the ID
+                // token, so there is no userinfo endpoint (as with Apple). The
+                // issuer in the ID token is accounts.huawei.com even though the
+                // discovery document and JWKS are served from oauth-login.cloud.
+                // Values taken from its published discovery document
+                // (https://oauth-login.cloud.huawei.com/.well-known/openid-configuration).
+                case HUAWEI -> new ProviderDefaults(
+                        "Huawei ID",
+                        "https://oauth-login.cloud.huawei.com/oauth2/v3/authorize",
+                        "https://oauth-login.cloud.huawei.com/oauth2/v3/token",
+                        null,
+                        "https://oauth-login.cloud.huawei.com/oauth2/v3/certs",
+                        "https://accounts.huawei.com",
+                        "sub",
+                        List.of("openid", "profile", "email"));
             };
         }
     }
