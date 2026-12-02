@@ -39,7 +39,7 @@ class ProviderDescriptorRegistryTest {
             assertThat(d.verify().supported()).isTrue();
         });
         assertThat(social).extracting(ProviderDescriptor::type)
-                .containsExactlyInAnyOrder("google", "microsoft", "github", "facebook", "apple", "linkedin", "twitter");
+                .containsExactlyInAnyOrder("google", "microsoft", "github", "facebook", "apple", "linkedin", "twitter", "huawei");
     }
 
     @Test
