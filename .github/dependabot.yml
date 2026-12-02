@@ -1,0 +1,34 @@
+# Automated vulnerable-/outdated-dependency PRs — the first step of Dewald's
+# Layer 3 control "the pipeline fails on vulnerable or deprecated packages".
+# Dependabot raises PRs; the blocking CI gate (OWASP dependency-check / mvn
+# versions) is the follow-up. See docs/security/britelink-uam-security-layers.md.
+version: 2
+updates:
+  # Backend (Maven)
+  - package-ecosystem: "maven"
+    directory: "/weldforge-auth"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+    labels: ["dependencies", "security"]
+    groups:
+      spring:
+        patterns: ["org.springframework*"]
+
+  # Admin portal (npm)
+  - package-ecosystem: "npm"
+    directory: "/weldforge-admin-portal"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+    labels: ["dependencies", "security"]
+    groups:
+      angular:
+        patterns: ["@angular*"]
+
+  # CI workflows
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    labels: ["dependencies", "ci"]
