@@ -44,7 +44,8 @@ class TenantServiceReservedSlugTest {
             new TenantSlugValidator(publicHost, slugHoldbackRepository),
                 org.mockito.Mockito.mock(tech.cwvermaak.weldforge.service.SlugWatchwordPolicy.class),
                 new tech.cwvermaak.weldforge.service.security.PasswordPolicyOverrideValidator(), new tech.cwvermaak.weldforge.service.security.PasswordPolicyService(new tech.cwvermaak.weldforge.service.security.PasswordPolicyProperties(), tech.cwvermaak.weldforge.service.security.BreachedPasswordScreen.DISABLED),
-                org.mockito.Mockito.mock(tech.cwvermaak.weldforge.repository.OidcClientRepository.class));
+                org.mockito.Mockito.mock(tech.cwvermaak.weldforge.repository.OidcClientRepository.class),
+                org.mockito.Mockito.mock(tech.cwvermaak.weldforge.service.provider.ProviderVerifier.class));
 
     @Test
     @DisplayName("Reserved slug 'oauth' is refused at creation")

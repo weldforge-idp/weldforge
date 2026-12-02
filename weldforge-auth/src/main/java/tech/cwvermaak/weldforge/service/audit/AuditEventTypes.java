@@ -76,6 +76,7 @@ public final class AuditEventTypes {
     // Provider config
     public static final String SOCIAL_PROVIDER_UPSERT = "social_provider.upsert";
     public static final String SOCIAL_PROVIDER_DELETE = "social_provider.delete";
+    public static final String SOCIAL_PROVIDER_VERIFY = "social_provider.verify";
     public static final String SAML_PROVIDER_UPSERT   = "saml_provider.upsert";
     public static final String SAML_PROVIDER_DELETE   = "saml_provider.delete";
 

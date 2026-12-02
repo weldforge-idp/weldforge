@@ -117,6 +117,14 @@ export interface SocialProvider {
    */
   allowedTids?: string;
   registrationId?: string;
+  /** Read-only: last 4 chars of the saved secret ("saved, ending in 4f2a"), never the value (WF-38). */
+  clientSecretHint?: string;
+  /** Read-only: credentials refused; sign-in withholds it until a Test connection clears it (WF-38). */
+  broken?: boolean;
+  /** Read-only ISO timestamp of the last successful Test connection, or absent (WF-38). */
+  lastVerifiedAt?: string;
+  /** UI-only transient: a Test connection is in flight for this row. Never sent. */
+  testing?: boolean;
 }
 
 export type SamlBinding = 'POST' | 'REDIRECT';
@@ -250,6 +258,15 @@ export class TenantService {
 
   deleteProvider(tenantId: number, provider: SocialProviderType): Observable<void> {
     return this.http.delete<void>(`${this.url}/${tenantId}/social-providers/${provider}`);
+  }
+
+  /**
+   * Run Test connection for a provider (WF-38). Returns the updated provider:
+   * a success clears broken and stamps lastVerifiedAt; a failure marks it broken.
+   */
+  testProvider(tenantId: number, provider: SocialProviderType): Observable<SocialProvider> {
+    return this.http.post<SocialProvider>(
+      `${this.url}/${tenantId}/social-providers/${provider}/test-connection`, {});
   }
 
   publicProviders(slug: string): Observable<SocialProvider[]> {

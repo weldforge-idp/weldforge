@@ -177,4 +177,22 @@ public class DatabaseClientRegistrationRepository implements ClientRegistrationR
     public static Set<SocialProviderType> supportedProviders() {
         return Set.of(SocialProviderType.values());
     }
+
+    /**
+     * The upstream endpoint a Test connection (WF-38) can reach to confirm this
+     * provider is configured and reachable: the OIDC issuer where there is one
+     * (Google, Microsoft, Apple), else the authorization endpoint. Reaching it
+     * does not prove the client secret is valid — an authorization-code secret
+     * can only be checked in a real user flow — but it catches a dead endpoint,
+     * a DNS/TLS fault or a wholesale misconfiguration before sign-in does.
+     */
+    public static String verifyProbeUri(SocialProviderType type) {
+        ProviderDefaults d = ProviderDefaults.forProvider(type);
+        if (d.issuerUri() != null) {
+            return d.issuerUri().endsWith("/")
+                    ? d.issuerUri() + ".well-known/openid-configuration"
+                    : d.issuerUri() + "/.well-known/openid-configuration";
+        }
+        return d.authorizationUri();
+    }
 }

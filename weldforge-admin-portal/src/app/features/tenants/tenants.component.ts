@@ -160,12 +160,15 @@ interface TenantRow extends Tenant {
 
               <table *ngIf="t.providers && t.providers.length" class="wf-table">
                 <thead>
-                  <tr><th>Provider</th><th>Client ID</th><th>Scopes</th><th>Asserted amr</th><th>Status</th><th>Registration ID</th><th></th></tr>
+                  <tr><th>Provider</th><th>Client ID</th><th>Secret</th><th>Scopes</th><th>Asserted amr</th><th>Status</th><th>Registration ID</th><th></th></tr>
                 </thead>
                 <tbody>
                   <tr *ngFor="let p of t.providers">
                     <td>{{ p.provider }}</td>
                     <td class="mono trunc">{{ p.clientId }}</td>
+                    <td class="mono" [title]="p.clientSecretHint ? 'Saved secret, ending in ' + p.clientSecretHint : 'No secret saved'">
+                      @if (p.clientSecretHint) { ••••{{ p.clientSecretHint }} } @else { — }
+                    </td>
                     <td class="mono">{{ p.scopes || '—' }}</td>
                     <td class="mono">
                       @if (p.assertedAmr) {
@@ -178,9 +181,15 @@ interface TenantRow extends Tenant {
                       <mat-slide-toggle [checked]="p.enabled"
                                         (change)="toggleProvider(t, p, $event.checked)">
                       </mat-slide-toggle>
+                      @if (p.broken) {
+                        <span class="wf-broken" title="Credentials were refused. Run Test connection to clear this before sign-in will offer it again.">broken</span>
+                      }
                     </td>
                     <td class="mono">{{ p.registrationId }}</td>
-                    <td>
+                    <td class="wf-provider-actions">
+                      <button mat-stroked-button (click)="testProvider(t, p)" [disabled]="p.testing">
+                        {{ p.testing ? 'Testing…' : 'Test' }}
+                      </button>
                       <button mat-icon-button color="warn" (click)="removeProvider(t, p)">
                         <mat-icon>delete</mat-icon>
                       </button>
@@ -1118,6 +1127,25 @@ interface TenantRow extends Tenant {
       border: 1px solid #C9972A;
       color: #E8BE5A;
       background: rgba(201, 151, 42, 0.12);
+    }
+
+    .wf-broken {
+      margin-left: 8px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      border: 1px solid #d9534f;
+      color: #f0a6a3;
+      background: rgba(217, 83, 79, 0.12);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .wf-provider-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
     }
 
     .wf-add-provider {
@@ -2248,8 +2276,17 @@ export class TenantsComponent implements OnInit {
   }
 
   toggleProvider(t: TenantRow, p: SocialProvider, enabled: boolean) {
-    this.api.upsertProvider(t.id, { ...p, enabled, clientSecret: '' }).subscribe({
-      next: saved => { p.enabled = saved.enabled; },
+    // Send only the writable fields (WF-38): UI-only/read-only ones like
+    // `testing`, `clientSecretHint` and `broken` must not go in the upsert body.
+    const body: SocialProvider = {
+      id: p.id, tenantId: p.tenantId, provider: p.provider,
+      displayName: p.displayName, clientId: p.clientId, clientSecret: '',
+      scopes: p.scopes, enabled,
+      assertedAmr: p.assertedAmr, requiredHd: p.requiredHd, allowedTids: p.allowedTids,
+      registrationId: p.registrationId,
+    };
+    this.api.upsertProvider(t.id, body).subscribe({
+      next: saved => { p.enabled = saved.enabled; p.broken = saved.broken; },
       error: err => this.err('Toggle failed', err),
     });
   }
@@ -2262,6 +2299,25 @@ export class TenantsComponent implements OnInit {
         this.ok(`${p.provider} removed`);
       },
       error: err => this.err('Delete failed', err),
+    });
+  }
+
+  testProvider(t: TenantRow, p: SocialProvider) {
+    p.testing = true;
+    this.api.testProvider(t.id, p.provider).subscribe({
+      next: saved => {
+        p.testing = false;
+        p.broken = saved.broken;
+        p.lastVerifiedAt = saved.lastVerifiedAt;
+        if (saved.clientSecretHint) p.clientSecretHint = saved.clientSecretHint;
+        if (saved.broken) {
+          this.snack.open(`${p.provider} could not be reached — marked broken, and sign-in will not offer it`,
+            'Dismiss', { duration: 6000 });
+        } else {
+          this.ok(`${p.provider} reached — verified`);
+        }
+      },
+      error: err => { p.testing = false; this.err('Test connection failed', err); },
     });
   }
 
