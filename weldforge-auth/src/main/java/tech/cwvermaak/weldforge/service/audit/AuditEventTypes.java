@@ -211,4 +211,12 @@ public final class AuditEventTypes {
     public static final String TARGET_ISSUED_CERTIFICATE    = "issued_certificate";
     public static final String TARGET_CRM_PROVIDER          = "crm_provider";
     public static final String TARGET_SIGNIN_RULE           = "signin_rule";
+    public static final String TARGET_LICENSE_POOL          = "license_pool";
+    public static final String TARGET_SEAT_ASSIGNMENT       = "seat_assignment";
+
+    // Licensing & Entitlement (WF-52 / WF-59).
+    public static final String LICENSE_POOL_CREATED    = "license.pool.created";
+    public static final String LICENSE_POOL_TOPPED_UP  = "license.pool.topped_up";
+    public static final String LICENSE_SEAT_ASSIGNED   = "license.seat.assigned";
+    public static final String LICENSE_SEAT_UNASSIGNED = "license.seat.unassigned";
 }
