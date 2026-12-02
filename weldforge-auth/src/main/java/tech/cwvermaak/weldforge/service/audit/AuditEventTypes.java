@@ -78,6 +78,14 @@ public final class AuditEventTypes {
     public static final String SOCIAL_PROVIDER_UPSERT = "social_provider.upsert";
     public static final String SOCIAL_PROVIDER_DELETE = "social_provider.delete";
     public static final String SOCIAL_PROVIDER_VERIFY = "social_provider.verify";
+    /**
+     * WF-47: a live end-user sign-in was refused by the upstream because the
+     * tenant's configured client credentials are bad (invalid_client /
+     * unauthorized_client), so the provider was auto-marked broken. Distinct
+     * from the admin-triggered VERIFY so a webhook consumer can alert the tenant
+     * admin on it specifically.
+     */
+    public static final String SOCIAL_PROVIDER_AUTO_BROKEN = "social_provider.auto_broken";
     public static final String SIGNIN_RULE_UPSERT = "signin_rule.upsert";
     public static final String SIGNIN_RULE_DELETE = "signin_rule.delete";
     public static final String SAML_PROVIDER_UPSERT   = "saml_provider.upsert";

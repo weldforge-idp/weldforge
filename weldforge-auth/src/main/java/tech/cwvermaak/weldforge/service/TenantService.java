@@ -421,6 +421,42 @@ public class TenantService {
         return toDto(row, tenant.getSlug());
     }
 
+    /**
+     * WF-47: a real end-user sign-in was refused by the upstream because the
+     * tenant's configured client credentials are bad. Mark the provider broken
+     * so {@link #listEnabledProvidersForSlug} stops offering it and the admin
+     * sees the reason, exactly as the admin Test-connection would (WF-38) — but
+     * driven by the live OAuth2 failure path, with no admin principal.
+     *
+     * <p>Called from {@code OAuth2LoginFailureHandler} and ONLY for upstream
+     * credential error codes (never a user cancel or a domain-gate denial — the
+     * handler discriminates). Idempotent and self-throttling: it acts only on
+     * the not-broken → broken transition, so a storm of failed sign-ins records
+     * one event, not one per attempt. A missing, disabled or already-broken
+     * provider, or an unknown slug, is a quiet no-op — this never throws into
+     * the sign-in failure path.
+     */
+    @Transactional
+    public void markSocialProviderBrokenFromLogin(String slug, SocialProviderType provider, String errorCode) {
+        if (slug == null || provider == null) return;
+        TenantSocialProvider row = providerRepository
+                .findByTenant_SlugAndProviderAndEnabledTrue(slug, provider)
+                .orElse(null);
+        if (row == null) return;                               // not configured / disabled
+        if (Boolean.TRUE.equals(row.getBroken())) return;      // already broken — don't repeat
+
+        row.setBroken(true);
+        String reason = "Upstream rejected the configured client credentials during a user sign-in ("
+                + errorCode + ")";
+        row.setLastVerifyError(reason.substring(0, Math.min(reason.length(), 512)));
+
+        auditService.recordAnonymous(AuditEventTypes.SOCIAL_PROVIDER_AUTO_BROKEN,
+                tech.cwvermaak.weldforge.model.AuditEvent.Outcome.FAILURE,
+                row.getTenant().getId(), null,
+                AuditEventTypes.TARGET_SOCIAL_PROVIDER, String.valueOf(row.getId()),
+                AuditService.meta("tenant", slug, "provider", provider.name(), "error_code", errorCode));
+    }
+
     @Transactional
     public void deleteProvider(Long tenantId, SocialProviderType provider) {
         tenantAccessor.requireTenantAdmin();
