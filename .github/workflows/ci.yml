@@ -100,13 +100,71 @@ jobs:
       - name: Production build
         run: npx ng build --configuration production
 
+  # Dewald's Layer-3 control: "the pipeline fails on vulnerable or
+  # deprecated packages." Dependabot (.github/dependabot.yml) raises
+  # version-bump PRs; this job is the *blocking* gate that refuses a
+  # merge while a dependency carries a fixable HIGH/CRITICAL CVE.
+  #
+  # Trivy (not OWASP dependency-check) by choice: it ships its own
+  # regularly-updated vulnerability DB, so the gate needs no
+  # operator-provisioned NVD API key and does not flake on NVD rate
+  # limits — a prerequisite for a gate that *blocks*. It reads both
+  # weldforge-auth/pom.xml (Maven, transitive) and
+  # weldforge-admin-portal/package-lock.json (npm, exact).
+  #
+  # ignore-unfixed: we block only on vulnerabilities that have a fix
+  # available — an unfixable advisory should not wedge every merge.
+  # Document and time-box suppressions in .trivyignore, never here.
+  security:
+    name: Security — dependency vulnerabilities
+    # Reuse the Maven cache the backend job populates. Its `mvn verify`
+    # resolves the whole tree into ~/.m2 (and tolerates a transitive
+    # jackson-dataformat-cbor whose POM names a Jackson SNAPSHOT parent,
+    # which `dependency:go-offline` chokes on). Trivy then reads that warm
+    # cache offline — no go-offline, and no Maven Central 429 flake on a
+    # gate that must stay trustworthy.
+    needs: backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25 (restores the warm ~/.m2 from the backend job)
+        uses: actions/setup-java@v4
+        with:
+          distribution: liberica
+          java-version: '25'
+          cache: maven
+
+      - name: Trivy — fail on fixable HIGH/CRITICAL dependency CVEs
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          trivyignores: .trivyignore
+          skip-dirs: 'infrastructure/helm,perf'
+        env:
+          # Resolve Java deps from the warm ~/.m2 only — no remote Maven
+          # calls, so no rate-limit flake. The npm lockfile is exact and
+          # needs no network regardless.
+          TRIVY_OFFLINE_SCAN: 'true'
+          # Pull the vuln DB authenticated to dodge anonymous ghcr
+          # rate limits on shared Actions runners.
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+
   # Aggregate job that the branch protection rule can require —
   # succeeds only when every test job above succeeds. This is what
   # the release / deploy workflow should wait on.
   gate:
     name: CI gate
-    needs: [backend, frontend]
+    needs: [backend, frontend, security]
     runs-on: ubuntu-latest
     steps:
       - name: All required jobs passed
-        run: echo "Backend and frontend test suites green — release may proceed."
+        run: echo "Backend, frontend and dependency-security gates green — release may proceed."
