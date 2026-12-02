@@ -18,7 +18,7 @@ describe('ProviderIconComponent', () => {
     // Kept in step with SocialProviderType deliberately. A provider added
     // there without a mark here falls back to a text-only button, which is
     // what this list is here to make someone notice.
-    for (const p of ['GOOGLE', 'MICROSOFT', 'GITHUB', 'FACEBOOK', 'APPLE', 'LINKEDIN', 'TWITTER']) {
+    for (const p of ['GOOGLE', 'MICROSOFT', 'GITHUB', 'FACEBOOK', 'APPLE', 'LINKEDIN', 'TWITTER', 'HUAWEI']) {
       const el = render(p);
       expect(el.querySelector('svg'), `no mark for ${p}`).toBeTruthy();
     }
