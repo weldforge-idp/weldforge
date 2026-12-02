@@ -4,6 +4,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
@@ -46,6 +47,7 @@ public class OAuth2LoginFailureHandler implements AuthenticationFailureHandler {
     private final TenantService tenantService;
     private final AuthenticationFailureHandler delegate;
 
+    @Autowired
     public OAuth2LoginFailureHandler(TenantService tenantService) {
         // Reproduce Spring's default oauth2Login failure behaviour exactly.
         this(tenantService, new SimpleUrlAuthenticationFailureHandler("/login?error"));
