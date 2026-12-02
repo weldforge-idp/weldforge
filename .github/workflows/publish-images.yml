@@ -126,7 +126,7 @@ jobs:
       # untested main build. Self-hosters following `latest` get releases;
       # anyone wanting the bleeding edge asks for `main` explicitly.
       - name: Compute tags
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         id: meta
         with:
           images: ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image }}
