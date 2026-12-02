@@ -23,7 +23,9 @@ import {
   TenantService,
   PasswordPolicyOverride,
   ResolvedPasswordPolicy,
-  ProviderDescriptor
+  ProviderDescriptor,
+  SignInRule,
+  SignInTargetKind
 } from '../../core/services/tenant.service';
 import { OidcClient, OidcClientService } from '../../core/services/oidc-client.service';
 import {
@@ -86,6 +88,9 @@ interface TenantRow extends Tenant {
   passwordDraft?: PasswordPolicyDraft;
   /** Server-resolved rules for this tenant; refreshed after every save. */
   effectivePassword?: ResolvedPasswordPolicy;
+  /** Home-realm routing: the add-rule draft and the "Try it" email (WF-40). */
+  ruleDraft?: SignInRule;
+  tryEmail?: string;
 }
 
 @Component({
@@ -223,6 +228,86 @@ interface TenantRow extends Tenant {
                   <span class="spacer"></span>
                   <button mat-raised-button color="primary" (click)="saveProvider(t)">Save Provider</button>
                 </div>
+              </div>
+            </section>
+
+            <!-- ============ Sign-in routing (home-realm discovery, WF-40) ============ -->
+            <section class="wf-section">
+              <h4>Sign-in routing (home-realm discovery)</h4>
+              <p class="sub">Route an email domain straight to one provider on the sign-in page — e.g. an address at <code>&#64;contoso.com</code> jumps to its SAML provider. First match by rank wins; no match shows the full provider list. Routing only: a rule never changes who is allowed in.</p>
+
+              <table *ngIf="signInRulesFor(t).length" class="wf-table">
+                <thead>
+                  <tr><th>Rank</th><th>Email domain</th><th>Routes to</th><th>Status</th><th></th></tr>
+                </thead>
+                <tbody>
+                  @for (r of signInRulesFor(t); track r.id) {
+                    <tr>
+                      <td class="mono">{{ r.rank }}</td>
+                      <td class="mono">{{ r.emailDomain }}</td>
+                      <td class="mono">{{ r.targetKind }} : {{ r.targetRef }}</td>
+                      <td>{{ r.enabled ? 'enabled' : 'off' }}</td>
+                      <td><button mat-icon-button color="warn" (click)="removeSignInRule(t, r)"><mat-icon>delete</mat-icon></button></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+              <div *ngIf="!signInRulesFor(t).length" class="empty mono">
+                // no routing rules — every sign-in shows the full provider list
+              </div>
+
+              <div class="wf-add-provider" *ngIf="t.ruleDraft">
+                <h5>Add or update a rule</h5>
+                <div class="wf-grid">
+                  <mat-form-field appearance="outline">
+                    <mat-label>Email domain</mat-label>
+                    <input matInput [(ngModel)]="t.ruleDraft!.emailDomain" name="wf-rule-domain"
+                           autocomplete="off" placeholder="contoso.com">
+                  </mat-form-field>
+                  <mat-form-field appearance="outline">
+                    <mat-label>Target kind</mat-label>
+                    <mat-select [(ngModel)]="t.ruleDraft!.targetKind">
+                      <mat-option *ngFor="let k of signInTargetKinds" [value]="k">{{ k }}</mat-option>
+                    </mat-select>
+                  </mat-form-field>
+                  <mat-form-field appearance="outline">
+                    <mat-label>Routes to</mat-label>
+                    <input matInput [(ngModel)]="t.ruleDraft!.targetRef" name="wf-rule-target"
+                           autocomplete="off" placeholder="SAML providerKey, or social type e.g. google">
+                  </mat-form-field>
+                  <mat-form-field appearance="outline">
+                    <mat-label>Rank</mat-label>
+                    <input matInput type="number" [(ngModel)]="t.ruleDraft!.rank" name="wf-rule-rank">
+                  </mat-form-field>
+                </div>
+                <div class="wf-actions">
+                  <mat-slide-toggle [(ngModel)]="t.ruleDraft!.enabled">Enabled</mat-slide-toggle>
+                  <span class="spacer"></span>
+                  <button mat-raised-button color="primary" (click)="saveSignInRule(t)">Save rule</button>
+                </div>
+              </div>
+
+              <div class="wf-add-provider">
+                <h5>Try it</h5>
+                <p class="sub">Enter an email to see which rule wins, without a live sign-in.</p>
+                <div class="wf-grid">
+                  <mat-form-field appearance="outline">
+                    <mat-label>Email address</mat-label>
+                    <input matInput [(ngModel)]="t.tryEmail" name="wf-try-email" type="email"
+                           autocomplete="off" (keyup.enter)="tryRule(t)" placeholder="jo@contoso.com">
+                  </mat-form-field>
+                  <button mat-stroked-button (click)="tryRule(t)">Evaluate</button>
+                </div>
+                @if (tryResultFor(t); as res) {
+                  <p class="sub">
+                    @if (res.matched && res.rule) {
+                      <strong>{{ res.email }}</strong> routes to {{ res.rule.targetKind }}
+                      <code>{{ res.rule.targetRef }}</code> (rule for <code>{{ res.rule.emailDomain }}</code>).
+                    } @else {
+                      <strong>{{ res.email }}</strong> matches no rule — the sign-in page shows the full provider list.
+                    }
+                  </p>
+                }
               </div>
             </section>
 
@@ -1254,6 +1339,10 @@ export class TenantsComponent implements OnInit {
    */
   oidcByTenant = signal<Record<number, OidcClient[]>>({});
   samlSpsByTenant = signal<Record<number, SamlIdpServiceProvider[]>>({});
+  /** Home-realm routing rules per tenant, and the last "Try it" outcome (WF-40). */
+  signInRulesByTenant = signal<Record<number, SignInRule[]>>({});
+  tryResultByTenant = signal<Record<number, { email: string; matched: boolean; rule: SignInRule | null }>>({});
+  readonly signInTargetKinds: SignInTargetKind[] = ['SAML', 'SOCIAL'];
   creating = signal(false);
   providerTypes = SUPPORTED_PROVIDERS;
 
@@ -1407,6 +1496,64 @@ export class TenantsComponent implements OnInit {
     this.samlIdpApi.list(t.slug).subscribe({
       next: sps => this.setSamlSps(t, sps),
       error: err => this.err(`Failed to load SAML service providers for ${t.slug}`, err),
+    });
+  }
+
+  // ---- Home-realm routing rules (WF-40) ---------------------------
+
+  signInRulesFor(t: TenantRow): SignInRule[] {
+    return this.signInRulesByTenant()[t.id] ?? [];
+  }
+
+  tryResultFor(t: TenantRow) {
+    return this.tryResultByTenant()[t.id] ?? null;
+  }
+
+  private freshRuleDraft(): SignInRule {
+    return { emailDomain: '', targetKind: 'SAML', targetRef: '', enabled: true, rank: 0 };
+  }
+
+  loadSignInRules(t: TenantRow) {
+    if (!t.ruleDraft) t.ruleDraft = this.freshRuleDraft();
+    this.api.listSignInRules(t.id).subscribe({
+      next: rules => this.signInRulesByTenant.update(m => ({ ...m, [t.id]: rules })),
+      error: err => this.err(`Failed to load sign-in routing rules for ${t.slug}`, err),
+    });
+  }
+
+  saveSignInRule(t: TenantRow) {
+    const draft = t.ruleDraft;
+    if (!draft || !draft.emailDomain.trim() || !draft.targetRef.trim()) {
+      this.err('A rule needs an email domain and a target', null);
+      return;
+    }
+    this.api.upsertSignInRule(t.id, draft).subscribe({
+      next: () => {
+        t.ruleDraft = this.freshRuleDraft();
+        this.loadSignInRules(t);
+        this.ok('Routing rule saved');
+      },
+      error: err => this.err('Could not save the routing rule', err),
+    });
+  }
+
+  removeSignInRule(t: TenantRow, rule: SignInRule) {
+    if (rule.id == null) return;
+    if (!confirm(`Remove the routing rule for ${rule.emailDomain}?`)) return;
+    this.api.deleteSignInRule(t.id, rule.id).subscribe({
+      next: () => this.loadSignInRules(t),
+      error: err => this.err('Could not remove the routing rule', err),
+    });
+  }
+
+  tryRule(t: TenantRow) {
+    const email = (t.tryEmail ?? '').trim();
+    if (!email) return;
+    this.api.previewSignInRule(t.id, email).subscribe({
+      next: rule => this.tryResultByTenant.update(m => ({
+        ...m, [t.id]: { email, matched: rule != null, rule: rule ?? null },
+      })),
+      error: err => this.err('Could not evaluate the routing rules', err),
     });
   }
 
@@ -1763,6 +1910,7 @@ export class TenantsComponent implements OnInit {
     }
     this.loadOidcClients(t);
     this.loadSamlIdpSps(t);
+    this.loadSignInRules(t);
   }
 
   private freshMfaPolicy(): MfaPolicy {

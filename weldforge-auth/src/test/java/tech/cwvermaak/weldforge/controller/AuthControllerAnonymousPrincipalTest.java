@@ -46,7 +46,8 @@ class AuthControllerAnonymousPrincipalTest {
                 users,
                 mock(TenantService.class),
                 mock(TenantSamlService.class),
-                mock(TenantVerificationService.class));
+                mock(TenantVerificationService.class),
+                mock(tech.cwvermaak.weldforge.service.TenantSignInRuleService.class));
     }
 
     @ParameterizedTest(name = "principal = \"{0}\"")

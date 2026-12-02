@@ -42,6 +42,7 @@ public class AuthController {
     private final TenantService tenantService;
     private final TenantSamlService tenantSamlService;
     private final TenantVerificationService tenantVerificationService;
+    private final tech.cwvermaak.weldforge.service.TenantSignInRuleService signInRuleService;
 
     @PostMapping("/register")
     public ResponseEntity<AuthResponseDto> register(@Valid @RequestBody RegisterRequestDto request,
@@ -222,6 +223,21 @@ public class AuthController {
     @GetMapping("/tenants/{slug}/saml-providers")
     public ResponseEntity<List<SamlProviderDto>> tenantSamlProviders(@PathVariable String slug) {
         return ResponseEntity.ok(tenantSamlService.listEnabledForSlug(slug));
+    }
+
+    /**
+     * Home-realm discovery (WF-40): given an email, the provider this tenant
+     * routes it to, so the sign-in page can skip straight to e.g. a federated
+     * domain's SAML provider. 200 with the rule when one matches, 204 when none
+     * does (show the normal list). Routing only — it never admits anyone, and
+     * returns no provider the public provider lists do not already expose.
+     */
+    @GetMapping("/tenants/{slug}/sign-in-routing")
+    public ResponseEntity<tech.cwvermaak.weldforge.model.dto.SignInRuleDto> signInRouting(
+            @PathVariable String slug, @RequestParam String email) {
+        return signInRuleService.resolve(slug, email)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     /**

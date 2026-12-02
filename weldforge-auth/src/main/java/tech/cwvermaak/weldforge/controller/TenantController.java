@@ -44,6 +44,7 @@ public class TenantController {
     private final TenantCrmService tenantCrmService;
     private final SamlMetadataParser samlMetadataParser;
     private final tech.cwvermaak.weldforge.config.tenant.TenantAccessor tenantAccessor;
+    private final tech.cwvermaak.weldforge.service.TenantSignInRuleService signInRuleService;
 
     @GetMapping
     public ResponseEntity<List<TenantDto>> list() {
@@ -172,6 +173,36 @@ public class TenantController {
             @PathVariable Long id,
             @PathVariable SocialProviderType provider) {
         return ResponseEntity.ok(tenantService.verifyProvider(id, provider));
+    }
+
+    // -- Sign-in routing rules (home-realm discovery, WF-40) ----------
+
+    @GetMapping("/{id}/signin-rules")
+    public ResponseEntity<List<tech.cwvermaak.weldforge.model.dto.SignInRuleDto>> listSignInRules(
+            @PathVariable Long id) {
+        return ResponseEntity.ok(signInRuleService.list(id));
+    }
+
+    @PostMapping("/{id}/signin-rules")
+    public ResponseEntity<tech.cwvermaak.weldforge.model.dto.SignInRuleDto> upsertSignInRule(
+            @PathVariable Long id,
+            @RequestBody tech.cwvermaak.weldforge.model.dto.SignInRuleDto dto) {
+        return ResponseEntity.ok(signInRuleService.upsert(id, dto));
+    }
+
+    @DeleteMapping("/{id}/signin-rules/{ruleId}")
+    public ResponseEntity<Void> deleteSignInRule(@PathVariable Long id, @PathVariable Long ruleId) {
+        signInRuleService.delete(id, ruleId);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Admin "Try it": which rule wins for this email, without a live sign-in. */
+    @GetMapping("/{id}/signin-rules/preview")
+    public ResponseEntity<tech.cwvermaak.weldforge.model.dto.SignInRuleDto> previewSignInRule(
+            @PathVariable Long id, @RequestParam String email) {
+        return signInRuleService.preview(id, email)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     // -- SAML providers -----------------------------------------------

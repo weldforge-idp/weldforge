@@ -104,6 +104,22 @@ public final class EmailDomainPolicy {
     }
 
     /**
+     * Whether an email's domain matches a single rule domain — exact, or a
+     * subdomain of it. Shared with home-realm routing (WF-40) so a routing rule
+     * and an allow-list agree on what "the domain" means. Routing, not
+     * authorization: this says where to send a sign-in, never who may enter.
+     *
+     * @param ruleDomain the configured domain (any shape the admin typed)
+     * @param email      the address being routed
+     */
+    public static boolean domainMatches(String ruleDomain, String email) {
+        if (ruleDomain == null || ruleDomain.isBlank()) return false;
+        String candidate = domainOf(email);
+        if (candidate == null) return false;
+        return matches(List.of(normalise(ruleDomain)), candidate);
+    }
+
+    /**
      * Exact match, or a subdomain of an allowed domain.
      *
      * <p>{@code example.com} admits {@code eu.example.com}. It does NOT admit
