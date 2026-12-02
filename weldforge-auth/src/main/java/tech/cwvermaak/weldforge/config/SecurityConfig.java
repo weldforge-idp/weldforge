@@ -34,6 +34,7 @@ public class SecurityConfig {
     private final CustomOAuth2UserService customOAuth2UserService;
     private final CustomOidcUserService customOidcUserService;
     private final OAuth2LoginSuccessHandler oAuth2LoginSuccessHandler;
+    private final OAuth2LoginFailureHandler oAuth2LoginFailureHandler;
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final AppAuthorizationFilter appAuthorizationFilter;
     private final TenantResolverFilter tenantResolverFilter;
@@ -264,6 +265,10 @@ public class SecurityConfig {
                                 .userService(customOAuth2UserService)
                                 .oidcUserService(customOidcUserService))
                         .successHandler(oAuth2LoginSuccessHandler)
+                        // WF-47: auto-mark a provider broken when the upstream
+                        // rejects the tenant's client credentials in a live
+                        // sign-in. Preserves the default redirect for every case.
+                        .failureHandler(oAuth2LoginFailureHandler)
                 )
 
                 // SAML 2.0 Service Provider — dynamic, per-tenant upstream IdPs.
