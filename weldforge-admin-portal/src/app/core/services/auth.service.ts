@@ -111,9 +111,13 @@ export class AuthService {
    * reset began inside an app flow and the tenant has return-to-caller on —
    * the caller then sends the user back to the sign-in screen with it.
    */
-  resetPassword(token: string, newPassword: string): Observable<{ message: string; returnTo?: string }> {
+  resetPassword(token: string, newPassword: string, email?: string): Observable<{ message: string; returnTo?: string }> {
+    // email is sent when the user supplies it; the server requires it only when
+    // the link is an invitation (it must match the address it was sent to).
+    const body: Record<string, string> = { token, newPassword };
+    if (email && email.trim()) body['email'] = email.trim();
     return this.http.post<{ message: string; returnTo?: string }>(
-      `${this.url}/reset-password`, { token, newPassword });
+      `${this.url}/reset-password`, body);
   }
 
   verifyEmail(token: string): Observable<{ message: string }> {

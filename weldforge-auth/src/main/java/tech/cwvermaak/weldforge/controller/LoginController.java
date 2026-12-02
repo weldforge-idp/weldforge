@@ -157,7 +157,8 @@ public class LoginController {
                  produces = MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<?> resetSubmit(@RequestParam("token") String token,
                                           @RequestParam("newPassword") String newPassword,
-                                          @RequestParam("confirmPassword") String confirmPassword) {
+                                          @RequestParam("confirmPassword") String confirmPassword,
+                                          @RequestParam(value = "email", required = false) String email) {
         // Length and every other rule are the policy service's to judge. This
         // page used to pre-check "at least 8 characters" itself -- a rule the
         // server had already outgrown -- and then reported any policy
@@ -166,10 +167,21 @@ public class LoginController {
             return rerenderReset(token, "Passwords do not match.");
         }
         try {
-            passwordResetService.resetPassword(token, newPassword);
+            // email is enforced server-side only when the link is an invitation
+            // (the account has no password yet); it must be the address it was
+            // sent to. Ordinary resets ignore a blank value.
+            passwordResetService.resetPassword(token, newPassword, email);
         } catch (PasswordPolicyViolation e) {
             return rerenderReset(token, "Choose a different password: "
                     + String.join("; ", e.getReasons()) + ".");
+        } catch (IllegalArgumentException e) {
+            String msg = e.getMessage();
+            if (msg != null && msg.toLowerCase().contains("email")) {
+                return rerenderReset(token,
+                        "Enter the email address this invitation was sent to.");
+            }
+            return rerenderReset(token,
+                    "Reset link is invalid or has expired. Request a new one.");
         } catch (RuntimeException e) {
             return rerenderReset(token,
                     "Reset link is invalid or has expired. Request a new one.");
@@ -321,6 +333,10 @@ public class LoginController {
           + errBlock
           + "<form method='post' action='/login/reset' autocomplete='on'>"
           + "  <input type='hidden' name='token' value='" + safeToken + "'>"
+          + "  <label><span>Email address</span>"
+          + "    <input type='email' name='email' autocomplete='username' inputmode='email'>"
+          + "    <small>If you were invited, enter the email address the invitation was sent to.</small>"
+          + "</label>"
           + "  <label><span>New password</span>"
           + "    " + passwordInput("name='newPassword' minlength='" + minLength
           + "' maxlength='" + passwordPolicy.getMaxLength() + "' autocomplete='new-password' required autofocus")

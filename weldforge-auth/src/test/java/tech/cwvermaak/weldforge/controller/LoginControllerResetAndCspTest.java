@@ -18,7 +18,9 @@ import tech.cwvermaak.weldforge.service.security.PasswordPolicyViolation;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
@@ -56,9 +58,9 @@ class LoginControllerResetAndCspTest {
     void policy_failure_shows_reasons() {
         doThrow(new PasswordPolicyViolation(List.of(
                 "must not appear in a known data breach, and this one does; choose a different password")))
-                .when(resetService).resetPassword("tok", "password1234");
+                .when(resetService).resetPassword(eq("tok"), eq("password1234"), any());
 
-        ResponseEntity<?> response = controller().resetSubmit("tok", "password1234", "password1234");
+        ResponseEntity<?> response = controller().resetSubmit("tok", "password1234", "password1234", null);
 
         assertThat(response.getStatusCode().value()).isEqualTo(200);
         assertThat(response.getBody().toString())
@@ -71,9 +73,9 @@ class LoginControllerResetAndCspTest {
     @DisplayName("After a policy failure the form is re-rendered with the same token, so the link still works")
     void policy_failure_keeps_the_token() {
         doThrow(new PasswordPolicyViolation(List.of("at least 12 characters")))
-                .when(resetService).resetPassword(anyString(), anyString());
+                .when(resetService).resetPassword(anyString(), anyString(), any());
 
-        ResponseEntity<?> response = controller().resetSubmit("tok-abc", "short", "short");
+        ResponseEntity<?> response = controller().resetSubmit("tok-abc", "short", "short", null);
 
         assertThat(response.getBody().toString()).contains("name='token' value='tok-abc'");
     }
@@ -81,16 +83,16 @@ class LoginControllerResetAndCspTest {
     @Test
     @DisplayName("Length is the policy's to judge: no local 8-character pre-check any more")
     void no_local_length_precheck() {
-        controller().resetSubmit("tok", "short", "short");
+        controller().resetSubmit("tok", "short", "short", null);
 
         // Reaches the service, which applies the configured policy.
-        verify(resetService).resetPassword("tok", "short");
+        verify(resetService).resetPassword(eq("tok"), eq("short"), any());
     }
 
     @Test
     @DisplayName("Mismatched confirmation never reaches the service")
     void mismatch() {
-        ResponseEntity<?> response = controller().resetSubmit("tok", "correct horse battery", "correct horse");
+        ResponseEntity<?> response = controller().resetSubmit("tok", "correct horse battery", "correct horse", null);
 
         assertThat(response.getBody().toString()).contains("Passwords do not match.");
         verifyNoInteractions(resetService);
@@ -100,9 +102,9 @@ class LoginControllerResetAndCspTest {
     @DisplayName("An invalid or expired token still says so")
     void invalid_token() {
         doThrow(new IllegalArgumentException("Invalid or expired reset token"))
-                .when(resetService).resetPassword(anyString(), anyString());
+                .when(resetService).resetPassword(anyString(), anyString(), any());
 
-        ResponseEntity<?> response = controller().resetSubmit("tok", "correct horse battery", "correct horse battery");
+        ResponseEntity<?> response = controller().resetSubmit("tok", "correct horse battery", "correct horse battery", null);
 
         assertThat(response.getBody().toString()).contains("Reset link is invalid or has expired");
     }
@@ -110,7 +112,7 @@ class LoginControllerResetAndCspTest {
     @Test
     @DisplayName("Success bounces to sign-in")
     void success_redirects() {
-        ResponseEntity<?> response = controller().resetSubmit("tok", "correct horse battery", "correct horse battery");
+        ResponseEntity<?> response = controller().resetSubmit("tok", "correct horse battery", "correct horse battery", null);
 
         assertThat(response.getStatusCode().value()).isEqualTo(303);
         assertThat(response.getHeaders().getLocation()).hasToString("/login/?reset=1");

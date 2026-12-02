@@ -25,6 +25,15 @@ import { PasswordToggleComponent } from '../../shared/password-toggle/password-t
                     subline="Enter and confirm your new password.">
       <form *ngIf="!done()" (ngSubmit)="submit()" class="wf-form">
         <mat-form-field appearance="outline" class="wf-field" subscriptSizing="dynamic">
+          <mat-label>Email address</mat-label>
+          <input matInput [(ngModel)]="email" name="email" type="email" autocomplete="username"
+                 inputmode="email">
+          <!-- Required to accept an invitation: it must be the address the link
+               was sent to. Ordinary resets may leave it blank. -->
+          <mat-hint>If you were invited, enter the email address the invitation was sent to.</mat-hint>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="wf-field" subscriptSizing="dynamic">
           <mat-label>New password</mat-label>
           <input matInput #pw [(ngModel)]="newPassword" name="newPassword" required type="password" autocomplete="new-password">
           <wf-password-toggle matIconSuffix [for]="pw" />
@@ -86,6 +95,7 @@ import { PasswordToggleComponent } from '../../shared/password-toggle/password-t
   `]
 })
 export class ResetPasswordComponent {
+  email = '';
   newPassword = '';
   confirm = '';
   loading = signal(false);
@@ -113,7 +123,7 @@ export class ResetPasswordComponent {
     }
     this.error.set(null);
     this.loading.set(true);
-    this.auth.resetPassword(this.token, this.newPassword).pipe(
+    this.auth.resetPassword(this.token, this.newPassword, this.email).pipe(
       tap(res => {
         this.loading.set(false);
         this.done.set(true);
