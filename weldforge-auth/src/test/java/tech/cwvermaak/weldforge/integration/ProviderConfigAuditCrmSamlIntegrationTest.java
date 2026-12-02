@@ -27,6 +27,7 @@ import tech.cwvermaak.weldforge.service.audit.AuditEventTypes;
 import tech.cwvermaak.weldforge.service.crm.TenantCrmService;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -91,6 +92,8 @@ class ProviderConfigAuditCrmSamlIntegrationTest {
                 .providerType(CrmProviderType.SALESFORCE)
                 .baseUrl("https://crm.example.test")
                 .apiToken(CRM_SECRET)
+                .fieldMappings(List.of(Map.of("source", "email", "target", "Email")))
+                .matchKeys(List.of("Email"))
                 .enabled(true)
                 .build());
         crmService.update(tenant.getId(), crm.getId(), CrmProviderDto.builder()
