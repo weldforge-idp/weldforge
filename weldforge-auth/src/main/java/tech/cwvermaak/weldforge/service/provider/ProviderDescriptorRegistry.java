@@ -134,6 +134,7 @@ public class ProviderDescriptorRegistry {
             case APPLE -> "Apple";
             case LINKEDIN -> "LinkedIn";
             case TWITTER -> "Twitter / X";
+            case HUAWEI -> "Huawei ID";
         };
     }
 
@@ -146,6 +147,7 @@ public class ProviderDescriptorRegistry {
             case APPLE -> "Sign in with an Apple ID.";
             case LINKEDIN -> "Sign in with a LinkedIn account.";
             case TWITTER -> "Sign in with a Twitter / X account.";
+            case HUAWEI -> "Sign in with a Huawei ID.";
         };
     }
 
@@ -258,6 +260,7 @@ public class ProviderDescriptorRegistry {
             case APPLE -> "https://developer.apple.com/account/resources/identifiers/list/serviceId";
             case LINKEDIN -> "https://www.linkedin.com/developers/apps";
             case TWITTER -> "https://developer.twitter.com/en/portal/dashboard";
+            case HUAWEI -> "https://developer.huawei.com/consumer/en/console";
         };
     }
 }
