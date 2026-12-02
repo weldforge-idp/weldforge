@@ -104,6 +104,9 @@ public class AppAuthorizationFilter extends OncePerRequestFilter {
                 // Webhooks are authenticated by their signature header; orders
                 // are validated (B-API-2) and rate limited per IP.
                 || path.equals("/api/public/orders") || path.startsWith("/api/public/orders/")
+                // Self-service trial sign-up: anonymous, browser/agent facing,
+                // validated (B-API-2) and rate limited per IP like the order funnel.
+                || path.equals("/api/public/signup") || path.startsWith("/api/public/signup/")
                 || path.startsWith("/api/webhooks/")
                 || path.startsWith("/webjars/")) {
             filterChain.doFilter(request, response);

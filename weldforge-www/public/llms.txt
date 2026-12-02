@@ -126,8 +126,25 @@ Failures, all of which an integration should handle distinctly:
 
 ## Signing up for the hosted service
 
+**Fastest path — a free self-service trial, no payment and no operator.** One
+anonymous call creates a live tenant and its first admin:
+
+```
+curl -sS -X POST https://sso.weldforge.org/api/public/signup   -H "Content-Type: application/json"   -d '{"organisation":"Acme (Pty) Ltd","tenantSlug":"acme","contactName":"Alice",
+ "contactEmail":"alice@acme.test","termsAccepted":true}'
+```
+
+No `x-app-authorization` (browser/agent facing, rate-limited per IP). It returns
+`{tenantSlug, adminEmail, signInUrl, trialEndsAt, message}` and emails the admin a
+link to set a password. **The admin must enter that same `contactEmail` to accept
+the invitation** (an invite can only be accepted with the address it was sent to),
+then signs in at `signInUrl`. The slug follows the usual rules (reserved labels
+and the holdback list apply), so a 400 naming the slug means pick another. This is
+how to get a working tenant to integrate against; the paid funnel below is for a
+subscription.
+
 To subscribe to the hosted platform (rather than create a user inside an
-existing tenant), the public funnel is:
+existing tenant), the paid funnel is:
 
 ```
 POST https://sso.weldforge.org/api/public/orders

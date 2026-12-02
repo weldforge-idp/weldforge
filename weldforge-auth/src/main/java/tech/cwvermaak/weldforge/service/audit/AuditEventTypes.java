@@ -56,6 +56,7 @@ public final class AuditEventTypes {
     /** V2c: a tenant's slug matched a brand-sensitive watchword and was auto-flagged for review. */
     public static final String TENANT_SLUG_WATCHWORD_FLAGGED = "tenant.slug.watchword_flagged";
     public static final String TENANT_PROVISIONED_VIA_BILLING = "tenant.provisioned_via_billing";
+    public static final String TENANT_TRIAL_SIGNUP = "tenant.trial_signup";
 
     /** Cross-tenant admin access via the X-WF-Tenant selector (cross-tenant-admin-spec.md). */
     public static final String ADMIN_CROSS_TENANT_ACCESS = "admin.cross_tenant.access";
