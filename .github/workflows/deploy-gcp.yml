@@ -60,7 +60,7 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - id: tag
         run: echo "value=$(echo ${{ github.sha }} | cut -c1-12)" >> "$GITHUB_OUTPUT"
