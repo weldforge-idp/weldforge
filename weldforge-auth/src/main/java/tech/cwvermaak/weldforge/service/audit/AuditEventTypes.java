@@ -86,6 +86,13 @@ public final class AuditEventTypes {
     public static final String TWILIO_PROVIDER_UPSERT = "twilio_provider.upsert";
     public static final String TWILIO_PROVIDER_DELETE = "twilio_provider.delete";
 
+    // Platform-scope SMS (WF-39 / P3). Operator manages the account; a tenant
+    // opts in. No secret ever enters the metadata — only a masked SID / hint.
+    public static final String PLATFORM_SMS_PROVIDER_UPSERT = "platform_sms_provider.upsert";
+    public static final String PLATFORM_SMS_PROVIDER_DELETE = "platform_sms_provider.delete";
+    public static final String TENANT_PLATFORM_SMS_OPTIN    = "tenant.platform_sms.optin";
+    public static final String TENANT_PLATFORM_SMS_OPTOUT   = "tenant.platform_sms.optout";
+
     // SMS MFA
     public static final String MFA_SMS_CODE_SENT     = "mfa.sms.code_sent";
 
@@ -192,6 +199,8 @@ public final class AuditEventTypes {
     public static final String TARGET_OIDC_CLIENT        = "oidc_client";
     public static final String TARGET_OIDC_SCOPE         = "oidc_scope";
     public static final String TARGET_TWILIO_PROVIDER    = "twilio_provider";
+    public static final String TARGET_PLATFORM_SMS_PROVIDER     = "platform_sms_provider";
+    public static final String TARGET_TENANT_PLATFORM_SMS_OPTIN = "tenant_platform_sms_optin";
     public static final String TARGET_MFA_POLICY         = "mfa_policy";
     public static final String TARGET_SERVICE_ACCOUNT    = "service_account";
     public static final String TARGET_LDAP_PROVIDER      = "ldap_provider";
