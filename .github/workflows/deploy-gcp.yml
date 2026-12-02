@@ -96,7 +96,7 @@ jobs:
             ${{ env.AR_HOST }}/${{ env.AR_FRONTEND }}:${{ steps.tag.outputs.value }}
             ${{ env.AR_HOST }}/${{ env.AR_FRONTEND }}:latest
 
-      - uses: google-github-actions/get-gke-credentials@v2
+      - uses: google-github-actions/get-gke-credentials@v3
         with:
           cluster_name: ${{ env.GKE_CLUSTER }}
           location: ${{ env.REGION }}
