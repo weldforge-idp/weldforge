@@ -64,6 +64,23 @@ import { CommonModule } from '@angular/common';
           <path d="M18.9 1.15h3.68l-8.04 9.19L24 22.85h-7.41l-5.8-7.58-6.64 7.58H.46l8.6-9.83L0 1.15h7.59l5.24 6.93 6.07-6.93zm-1.29 19.5h2.04L6.48 3.24H4.29l13.32 17.41z"/>
         </svg>
 
+        <!-- Huawei's mark is defined by its colour (Huawei red), so it carries
+             its own fill rather than currentColor. A radial eight-petal
+             blossom approximating the brand flower; swap for the official
+             brand asset when design confirms it. -->
+        <svg *ngSwitchCase="'huawei'" viewBox="0 0 24 24" width="18" height="18" focusable="false">
+          <g fill="#CF0A2C">
+            <path d="M12 12C10.3 7.6 10.3 3.9 12 1.6 13.7 3.9 13.7 7.6 12 12Z" transform="rotate(0 12 12)"/>
+            <path d="M12 12C10.3 7.6 10.3 3.9 12 1.6 13.7 3.9 13.7 7.6 12 12Z" transform="rotate(45 12 12)"/>
+            <path d="M12 12C10.3 7.6 10.3 3.9 12 1.6 13.7 3.9 13.7 7.6 12 12Z" transform="rotate(90 12 12)"/>
+            <path d="M12 12C10.3 7.6 10.3 3.9 12 1.6 13.7 3.9 13.7 7.6 12 12Z" transform="rotate(135 12 12)"/>
+            <path d="M12 12C10.3 7.6 10.3 3.9 12 1.6 13.7 3.9 13.7 7.6 12 12Z" transform="rotate(180 12 12)"/>
+            <path d="M12 12C10.3 7.6 10.3 3.9 12 1.6 13.7 3.9 13.7 7.6 12 12Z" transform="rotate(225 12 12)"/>
+            <path d="M12 12C10.3 7.6 10.3 3.9 12 1.6 13.7 3.9 13.7 7.6 12 12Z" transform="rotate(270 12 12)"/>
+            <path d="M12 12C10.3 7.6 10.3 3.9 12 1.6 13.7 3.9 13.7 7.6 12 12Z" transform="rotate(315 12 12)"/>
+          </g>
+        </svg>
+
       </ng-container>
     </span>
   `,
@@ -95,7 +112,7 @@ export class ProviderIconComponent {
   readonly key = computed(() => this.raw().trim().toLowerCase());
 
   private static readonly KNOWN = new Set([
-    'google', 'microsoft', 'github', 'apple', 'facebook', 'linkedin', 'twitter',
+    'google', 'microsoft', 'github', 'apple', 'facebook', 'linkedin', 'twitter', 'huawei',
   ]);
 
   readonly known = computed(() => ProviderIconComponent.KNOWN.has(this.key()));
