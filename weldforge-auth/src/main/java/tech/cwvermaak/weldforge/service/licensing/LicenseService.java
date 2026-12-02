@@ -19,6 +19,7 @@ import tech.cwvermaak.weldforge.service.audit.AuditEventTypes;
 import tech.cwvermaak.weldforge.service.audit.AuditService;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * The per-seat licensing core (WF-59): a licensing manager buys/tops up a pool
@@ -178,5 +179,19 @@ public class LicenseService {
                         "tenantId", String.valueOf(tenantId),
                         "poolId", String.valueOf(assignment.getPool().getId()),
                         "userId", String.valueOf(assignment.getUser().getId()))));
+    }
+
+    /** All license pools of a tenant (admin read, WF-62). */
+    @Transactional(readOnly = true)
+    public List<LicensePool> listPools(Long tenantId) {
+        return poolRepository.findByTenant_Id(tenantId);
+    }
+
+    /** Live seat assignments of a pool, scoped to the tenant (admin read, WF-62). */
+    @Transactional(readOnly = true)
+    public List<SeatAssignment> listActiveAssignments(Long tenantId, Long poolId) {
+        poolRepository.findByIdAndTenant_Id(poolId, tenantId)
+                .orElseThrow(() -> new IllegalArgumentException("no such pool in this tenant: " + poolId));
+        return seatRepository.findByPool_IdAndRevokedAtIsNull(poolId);
     }
 }

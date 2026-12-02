@@ -35,32 +35,9 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /** Entitlement grant + resolve + claim shape, and that a revoked seat drops out (WF-60). */
 @SpringBootTest
-@Testcontainers
 @EnabledIfSystemProperty(named = "tests.integration", matches = "true")
 @DisplayName("Licensing: entitlement grant, resolve, revoke")
-class EntitlementServiceIntegrationTest {
-
-    @Container
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine")
-            .withDatabaseName("weldforge_test")
-            .withUsername("test")
-            .withPassword("test");
-
-    @DynamicPropertySource
-    static void datasource(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-        registry.add("spring.datasource.username", POSTGRES::getUsername);
-        registry.add("spring.datasource.password", POSTGRES::getPassword);
-        registry.add("app.crypto.secret", () -> "ci-only-crypto-secret-0123456789abcdef");
-        registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
-        registry.add("app.security.password.breach-check.enabled", () -> "false");
-    }
-
-    @BeforeAll
-    static void dockerOrSkip() {
-        assumeTrue(System.getProperty("tests.integration", "false").equals("true"),
-                "Set -Dtests.integration=true to enable Postgres integration tests");
-    }
+class EntitlementServiceIntegrationTest extends LicensingIntegrationTestBase {
 
     @Autowired private LicenseService licenseService;
     @Autowired private EntitlementService entitlementService;
