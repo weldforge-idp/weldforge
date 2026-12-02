@@ -148,6 +148,8 @@ public final class AuditEventTypes {
     // LDAP / AD upstream (PRD DIR-01 / DIR-02)
     public static final String LDAP_PROVIDER_UPSERT = "ldap_provider.upsert";
     public static final String LDAP_PROVIDER_DELETE = "ldap_provider.delete";
+    /** P6 (WF-42): a test-connection against an LDAP provider, outcome recorded. */
+    public static final String LDAP_PROVIDER_VERIFY = "ldap_provider.verify";
 
     // PKI (PRD §3.6 X50-01..X50-05)
     public static final String PKI_CA_CREATE         = "pki.ca.create";

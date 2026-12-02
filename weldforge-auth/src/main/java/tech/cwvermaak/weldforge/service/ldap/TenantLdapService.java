@@ -126,7 +126,17 @@ public class TenantLdapService {
         assertAccess(tenantId);
         TenantLdapProvider provider = repository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new EntityNotFoundException("LDAP provider " + id + " not found"));
-        return ldapUpstreamService.testConnection(provider);
+        boolean ok = ldapUpstreamService.testConnection(provider);
+        // P6 (WF-42): a test-connection is a provider-config action and belongs
+        // in the audit history. Only the outcome and the provider's non-secret
+        // identity are recorded — never the bind password.
+        auditService.recordAdmin(AuditEventTypes.LDAP_PROVIDER_VERIFY, null,
+                AuditEventTypes.TARGET_LDAP_PROVIDER, String.valueOf(provider.getId()),
+                AuditService.meta("name", provider.getName(),
+                        "type", provider.getProviderType().name(),
+                        "url", provider.getUrl(),
+                        "ok", String.valueOf(ok)));
+        return ok;
     }
 
     // ---- Helpers ---------------------------------------------------
