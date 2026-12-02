@@ -11,10 +11,11 @@ export type SocialProviderType =
   | 'FACEBOOK'
   | 'APPLE'
   | 'LINKEDIN'
-  | 'TWITTER';
+  | 'TWITTER'
+  | 'HUAWEI';
 
 export const SUPPORTED_PROVIDERS: SocialProviderType[] = [
-  'GOOGLE', 'MICROSOFT', 'GITHUB', 'FACEBOOK', 'APPLE', 'LINKEDIN', 'TWITTER'
+  'GOOGLE', 'MICROSOFT', 'GITHUB', 'FACEBOOK', 'APPLE', 'LINKEDIN', 'TWITTER', 'HUAWEI'
 ];
 
 export interface Tenant {
