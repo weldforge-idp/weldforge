@@ -23,7 +23,7 @@
         <maven.compiler.source>25</maven.compiler.source>
         <maven.compiler.target>25</maven.compiler.target>
         <lombok.version>1.18.42</lombok.version>
-        <jjwt.version>0.12.6</jjwt.version>
+        <jjwt.version>0.13.0</jjwt.version>
         <flyway.version>10.17.0</flyway.version> <!-- Upgrade Flyway for Postgres 18 support -->
         <cucumber.version>7.18.1</cucumber.version>
         <junit-platform.version>1.11.3</junit-platform.version>
