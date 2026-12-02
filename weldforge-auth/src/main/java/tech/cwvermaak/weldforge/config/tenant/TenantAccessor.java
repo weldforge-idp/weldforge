@@ -83,6 +83,21 @@ public class TenantAccessor {
     }
 
     /**
+     * Caller must be able to manage licensing within their tenant
+     * (LICENSING_MANAGER, TENANT_ADMIN or SUPER_ADMIN). This is the only guard
+     * that admits a LICENSING_MANAGER — it has neither {@code canRead()} nor
+     * {@code canWriteTenant()}, so it reaches the licensing endpoints and
+     * nothing else on the admin surface. PRD WF-61.
+     */
+    public void requireLicensingManager() {
+        AdminRole r = adminRole();
+        if (!r.canManageLicensing()) {
+            throw new AccessDeniedException(
+                    "Licensing management access required — current role: " + r);
+        }
+    }
+
+    /**
      * Enforce that an incoming row id belongs to the caller's tenant (or the
      * caller is a super admin). Throws {@link AccessDeniedException} otherwise.
      */
