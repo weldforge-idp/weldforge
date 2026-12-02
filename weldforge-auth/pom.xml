@@ -27,7 +27,7 @@
         <flyway.version>10.17.0</flyway.version> <!-- Upgrade Flyway for Postgres 18 support -->
         <cucumber.version>7.18.1</cucumber.version>
         <junit-platform.version>1.11.3</junit-platform.version>
-        <logstash-encoder.version>8.0</logstash-encoder.version>
+        <logstash-encoder.version>9.0</logstash-encoder.version>
         <!-- Default off so dev laptops without Docker still get a green
              local build. CI sets this to "true" for the backend job. -->
         <tests.integration>false</tests.integration>
