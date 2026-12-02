@@ -93,7 +93,7 @@ class ProviderTypesIntegrationTest {
                         .param("kind", "social-sign-in")
                         .header("Authorization", "Bearer " + adminToken()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(7))
+                .andExpect(jsonPath("$.length()").value(8))
                 .andExpect(jsonPath("$[?(@.type=='google')].kind").value(org.hamcrest.Matchers.hasItem("social-sign-in")))
                 .andExpect(jsonPath("$[?(@.type=='google')].fields[?(@.key=='clientSecret')].secret")
                         .value(org.hamcrest.Matchers.hasItem(true)))
