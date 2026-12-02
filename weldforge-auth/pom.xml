@@ -113,7 +113,7 @@
         <dependency>
             <groupId>com.stripe</groupId>
             <artifactId>stripe-java</artifactId>
-            <version>28.1.0</version>
+            <version>34.2.0</version>
         </dependency>
         <!-- SAML 2.0 Service Provider (upstream IdP federation) -->
         <dependency>
