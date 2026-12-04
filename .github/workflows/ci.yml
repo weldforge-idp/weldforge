@@ -24,7 +24,11 @@ env:
 jobs:
   backend:
     name: Backend — JUnit + Cucumber
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest rolled to a newer image whose Docker daemon
+    # requires API >= 1.40, which Testcontainers' docker-java (negotiating
+    # 1.32) can't satisfy, breaking every integration test. ubuntu-24.04 is
+    # the image this suite ran green on, with a daemon that accepts 1.32.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
 
     defaults:
