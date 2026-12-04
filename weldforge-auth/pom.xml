@@ -24,7 +24,12 @@
         <maven.compiler.target>25</maven.compiler.target>
         <lombok.version>1.18.42</lombok.version>
         <jjwt.version>0.13.0</jjwt.version>
-        <flyway.version>10.17.0</flyway.version> <!-- Upgrade Flyway for Postgres 18 support -->
+        <!-- Flyway version is left to Spring Boot 4.2's BOM (Flyway 11.x). The
+             old 10.17.0 pin ("for Postgres 18 support") is obsolete under Boot 4
+             and actively harmful: Boot 4's FlywayAutoConfiguration — including
+             the post-processor that makes the JPA EntityManagerFactory depend on
+             Flyway — is conditional on Flyway 11 classes, so pinning 10.17 left
+             Hibernate's schema validation racing an un-migrated database. -->
         <cucumber.version>8.1.0</cucumber.version>
         <junit-platform.version>1.11.3</junit-platform.version>
         <logstash-encoder.version>8.0</logstash-encoder.version>
