@@ -13,6 +13,7 @@ import tech.cwvermaak.weldforge.service.security.AccountLockoutProperties;
 import tech.cwvermaak.weldforge.service.security.AccountLockoutService;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import tech.cwvermaak.weldforge.repository.TenantRepository;
 import tech.cwvermaak.weldforge.service.AuthService;
 import tech.cwvermaak.weldforge.service.security.RefreshTokenService;
@@ -54,12 +55,17 @@ public class AccountLockoutSteps {
 
     /** A real bcrypt encoder that counts matches() calls, so "the current
      *  password was never compared" is an assertion rather than an assumption. */
-    private static final class CountingEncoder extends BCryptPasswordEncoder {
+    private static final class CountingEncoder implements PasswordEncoder {
+        private final BCryptPasswordEncoder delegate = new BCryptPasswordEncoder();
         int matchCount;
+        @Override
+        public String encode(CharSequence raw) {
+            return delegate.encode(raw);
+        }
         @Override
         public boolean matches(CharSequence raw, String encoded) {
             matchCount++;
-            return super.matches(raw, encoded);
+            return delegate.matches(raw, encoded);
         }
     }
 

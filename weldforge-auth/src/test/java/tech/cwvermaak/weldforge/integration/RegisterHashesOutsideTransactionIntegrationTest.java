@@ -5,9 +5,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.SpyBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -68,7 +68,7 @@ class RegisterHashesOutsideTransactionIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired TenantRepository tenants;
     @Autowired UserRepository users;
-    @SpyBean PasswordEncoder passwordEncoder;
+    @MockitoSpyBean PasswordEncoder passwordEncoder;
 
     private Tenant tenant;
     private String tag;

@@ -79,7 +79,7 @@ public class DatabaseRelyingPartyRegistrationRepository implements RelyingPartyR
         RelyingPartyRegistration.Builder b = RelyingPartyRegistration.withRegistrationId(registrationId)
                 .entityId("{baseUrl}/saml2/service-provider-metadata/{registrationId}")
                 .assertionConsumerServiceLocation("{baseUrl}/login/saml2/sso/{registrationId}")
-                .assertingPartyDetails(party -> party
+                .assertingPartyMetadata(party -> party
                         .entityId(cfg.getIdpEntityId())
                         .singleSignOnServiceLocation(cfg.getIdpSsoUrl())
                         .singleSignOnServiceBinding(binding)
@@ -89,7 +89,7 @@ public class DatabaseRelyingPartyRegistrationRepository implements RelyingPartyR
 
         if (cfg.getIdpSloUrl() != null && !cfg.getIdpSloUrl().isBlank()) {
             b.singleLogoutServiceLocation("{baseUrl}/logout/saml2/slo")
-             .assertingPartyDetails(party -> party
+             .assertingPartyMetadata(party -> party
                      .singleLogoutServiceLocation(cfg.getIdpSloUrl())
                      .singleLogoutServiceBinding(binding));
         }
