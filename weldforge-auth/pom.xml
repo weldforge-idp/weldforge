@@ -97,9 +97,16 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-jpa</artifactId>
         </dependency>
+        <!-- Spring Boot 4 extracted Flyway auto-configuration into its own
+             module: spring-boot-starter-flyway pulls flyway-core AND the
+             autoconfig that registers the EntityManagerFactoryDependsOnPostProcessor
+             for Flyway. With only bare flyway-core (as under Boot 3), Boot 4
+             does not order Flyway ahead of the EntityManagerFactory, so
+             Hibernate (ddl-auto=validate) raced an un-migrated schema and the
+             integration tests failed with 'missing table [admin_membership]'. -->
         <dependency>
-            <groupId>org.flywaydb</groupId>
-            <artifactId>flyway-core</artifactId>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-flyway</artifactId>
         </dependency>
         <dependency>
             <groupId>org.flywaydb</groupId>
