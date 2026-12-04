@@ -55,6 +55,15 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
+        <!-- Spring Boot 4 split Jackson auto-configuration into its own module
+             (spring-boot-jackson), and spring-boot-starter-web no longer pulls
+             it transitively. Without it JacksonAutoConfiguration doesn't run, so
+             there is no auto-configured ObjectMapper bean and components that
+             inject one (e.g. HttpCrmClient) fail to wire. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-json</artifactId>
+        </dependency>
         <!-- B-API-2: the Bean Validation provider. Without it every @Valid was a
              silent no-op and a missing field reached the database as a 500. -->
         <dependency>
