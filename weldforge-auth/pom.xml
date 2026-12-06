@@ -142,7 +142,7 @@
         <dependency>
             <groupId>org.bouncycastle</groupId>
             <artifactId>bcpkix-jdk18on</artifactId>
-            <version>1.85</version>
+            <version>1.87</version>
         </dependency>
         <!-- Resilience4j circuit breakers (PRD AVL-04). resilience4j-spring-boot3
              ships a SpringBoot3Verifier that aborts context startup under Spring
