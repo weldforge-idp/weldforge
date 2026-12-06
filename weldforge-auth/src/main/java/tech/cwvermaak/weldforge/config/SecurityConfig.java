@@ -12,7 +12,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
-import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import tech.cwvermaak.weldforge.config.security.ApiAuthenticationEntryPoint;
 import tech.cwvermaak.weldforge.config.security.ContentSecurityPolicy;
 import org.springframework.web.cors.CorsConfiguration;
@@ -297,7 +297,7 @@ public class SecurityConfig {
                 .exceptionHandling(ex -> ex
                         .defaultAuthenticationEntryPointFor(
                                 apiAuthenticationEntryPoint,
-                                new AntPathRequestMatcher("/api/**"))
+                                PathPatternRequestMatcher.withDefaults().matcher("/api/**"))
                 );
 
         return http.build();
