@@ -32,7 +32,7 @@
              Hibernate's schema validation racing an un-migrated database. -->
         <cucumber.version>8.1.0</cucumber.version>
         <junit-platform.version>1.11.3</junit-platform.version>
-        <logstash-encoder.version>8.0</logstash-encoder.version>
+        <logstash-encoder.version>9.0</logstash-encoder.version>
         <!-- Default off so dev laptops without Docker still get a green
              local build. CI sets this to "true" for the backend job. -->
         <tests.integration>false</tests.integration>
