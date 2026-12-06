@@ -144,10 +144,15 @@
             <artifactId>bcpkix-jdk18on</artifactId>
             <version>1.85</version>
         </dependency>
-        <!-- Resilience4j circuit breakers (PRD AVL-04) -->
+        <!-- Resilience4j circuit breakers (PRD AVL-04). resilience4j-spring-boot3
+             ships a SpringBoot3Verifier that aborts context startup under Spring
+             Boot 4 ("only compatible with Spring Boot 3.x"). Resilience4j 2.4.0
+             adds the parallel resilience4j-spring-boot4 module for Boot 4; this
+             app uses the registries programmatically (CircuitBreakerRegistry),
+             not the @CircuitBreaker aspects, so no AspectJ starter is needed. -->
         <dependency>
             <groupId>io.github.resilience4j</groupId>
-            <artifactId>resilience4j-spring-boot3</artifactId>
+            <artifactId>resilience4j-spring-boot4</artifactId>
             <version>2.4.0</version>
         </dependency>
         <dependency>
