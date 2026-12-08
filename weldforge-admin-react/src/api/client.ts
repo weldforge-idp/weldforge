@@ -1,8 +1,35 @@
 import { accessTokenStore } from '../auth/accessTokenStore'
+import { sharedRefresh } from '../auth/sessionRefresh'
+import { scheduleFromToken, cancelScheduledRefresh } from '../auth/tokenRefreshScheduler'
 
 // Base for API calls. Empty in the built image (same-origin, the ingress
 // forwards /api to the backend); the dev server proxies /api (vite.config.ts).
 const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? ''
+
+/**
+ * Endpoints whose 401 means "bad credentials", not "session expired". A 401
+ * here is a verdict on what the user just typed (login, MFA code, a password
+ * re-check), so it must surface to the form, never trigger a refresh + replay +
+ * redirect-to-login cascade. The last two re-verify the account password
+ * inside the request and belong here for the same reason. A locked account is a
+ * 423, not a 401, so it never reaches this path.
+ */
+const PRE_AUTH_PATHS = [
+  '/api/auth/login',
+  '/api/auth/refresh',
+  '/api/auth/register',
+  '/api/auth/mfa/verify',
+  '/api/auth/forgot-password',
+  '/api/auth/reset-password',
+  '/api/auth/verify-email',
+  '/api/auth/resend-verification',
+  '/api/auth/mfa/reset',
+  '/api/auth/change-password',
+]
+
+function isPreAuth(path: string): boolean {
+  return PRE_AUTH_PATHS.some((p) => path.includes(p))
+}
 
 /**
  * Thrown when the server acts in a different tenant than the one the call
@@ -19,12 +46,20 @@ export class ActingTenantMismatchError extends Error {
   }
 }
 
-/** Thrown on a 401 so callers can route to re-login (401 != 403). */
+/** Thrown on a genuine 401 (after refresh failed) so callers route to re-login (401 != 403). */
 export class UnauthenticatedError extends Error {
   constructor() {
     super('unauthenticated')
     this.name = 'UnauthenticatedError'
   }
+}
+
+// The app registers a handler (AuthProvider) that reacts to a genuine session
+// expiry — clear UI auth state and route to /login?reason=session_expired.
+// Kept as a settable hook so the client stays framework-agnostic and testable.
+let sessionExpiredHandler: () => void = () => {}
+export function setSessionExpiredHandler(fn: () => void): void {
+  sessionExpiredHandler = fn
 }
 
 export interface ApiOptions extends RequestInit {
@@ -33,7 +68,27 @@ export interface ApiOptions extends RequestInit {
   tenant?: string
 }
 
-export async function apiFetch(path: string, opts: ApiOptions = {}): Promise<Response> {
+function endGenuineAuthFailure(): UnauthenticatedError {
+  accessTokenStore.clear()
+  cancelScheduledRefresh()
+  sessionExpiredHandler()
+  return new UnauthenticatedError()
+}
+
+/**
+ * Authenticated API fetch with reactive refresh.
+ *
+ * On a 401 from an authed path: fire ONE shared refresh (collapsed across all
+ * callers, so a single-use cookie is never redeemed twice at once), then replay
+ * the request once. If the replay also 401s, or the refresh itself fails, the
+ * session is genuinely gone — clear state and surface UnauthenticatedError. A
+ * 401 from a PRE_AUTH path is returned as-is for the caller to render.
+ */
+export async function apiFetch(
+  path: string,
+  opts: ApiOptions = {},
+  _retried = false,
+): Promise<Response> {
   const headers = new Headers(opts.headers)
   const token = accessTokenStore.get()
   if (token) headers.set('Authorization', `Bearer ${token}`)
@@ -44,13 +99,23 @@ export async function apiFetch(path: string, opts: ApiOptions = {}): Promise<Res
     headers.set('Content-Type', 'application/json')
   }
 
-  const res = await fetch(`${BASE}${path}`, {
-    ...opts,
-    headers,
-    credentials: 'include',
-  })
+  const res = await fetch(`${BASE}${path}`, { ...opts, headers, credentials: 'include' })
 
-  if (res.status === 401) throw new UnauthenticatedError()
+  if (res.status === 401) {
+    // Pre-auth 401 is a credential verdict — hand it back for the form to render.
+    if (isPreAuth(path)) return res
+    // A retried request that 401s again is a genuine auth failure.
+    if (_retried) throw endGenuineAuthFailure()
+    // First 401 on an authed path: assume the short-lived access JWT lapsed.
+    try {
+      const refreshed = await sharedRefresh()
+      accessTokenStore.set(refreshed.token)
+      scheduleFromToken(refreshed.token)
+    } catch {
+      throw endGenuineAuthFailure()
+    }
+    return apiFetch(path, opts, true)
+  }
 
   const acting = res.headers.get('X-WF-Acting-Tenant')
   if (tenant && acting && acting !== tenant) {
