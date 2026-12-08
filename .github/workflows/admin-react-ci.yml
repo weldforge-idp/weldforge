@@ -3,9 +3,9 @@ name: Admin React CI
 # The React admin portal (weldforge-admin-react), the WF-72 migration target.
 # Path-scoped so it runs only when that app changes — it does not burden PRs
 # that don't touch it, and it stays independent of the main ci.yml gate until
-# cutover (WF-84). No npm cache yet: the lockfile is a follow-up once a clean
-# `npm install` can be run (the dev box keeps getting reaped for memory), after
-# which this switches to `npm ci`.
+# cutover (WF-84). A committed package-lock.json (added with WF-74, the first
+# clean install the dev box managed) makes installs deterministic, so this uses
+# `npm ci` with the npm cache keyed on that lockfile.
 on:
   pull_request:
     paths:
@@ -37,9 +37,11 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: npm
+          cache-dependency-path: weldforge-admin-react/package-lock.json
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Unit tests (Vitest)
         run: npm test
