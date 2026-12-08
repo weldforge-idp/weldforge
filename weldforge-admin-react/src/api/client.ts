@@ -54,6 +54,30 @@ export class UnauthenticatedError extends Error {
   }
 }
 
+/**
+ * Thrown on a 403 — the session is valid but lacks permission for this action
+ * (wrong role, or a tenant the caller cannot administer). This is NOT a reason
+ * to re-login: surfacing it as a permissions error, distinct from
+ * UnauthenticatedError, is what keeps a signed-in-but-unauthorised user off the
+ * sign-in page. The `problem` is the parsed RFC 9457 body when present.
+ */
+export class ForbiddenError extends Error {
+  constructor(readonly problem?: unknown) {
+    super('forbidden')
+    this.name = 'ForbiddenError'
+  }
+}
+
+// Resolver for the tenant an admin call acts in when the caller does not name
+// one (opts.tenant). A super-admin's picker registers this; the default
+// (no selection) yields null, so the call acts in the JWT's home tenant. This
+// is the single selector path — the server still refuses, never falls back,
+// for a tenant the caller cannot administer (CrossTenantSelectorFilter).
+let outgoingTenantResolver: () => string | null = () => null
+export function setOutgoingTenantResolver(fn: () => string | null): void {
+  outgoingTenantResolver = fn
+}
+
 // The app registers a handler (AuthProvider) that reacts to a genuine session
 // expiry — clear UI auth state and route to /login?reason=session_expired.
 // Kept as a settable hook so the client stays framework-agnostic and testable.
@@ -93,7 +117,8 @@ export async function apiFetch(
   const token = accessTokenStore.get()
   if (token) headers.set('Authorization', `Bearer ${token}`)
 
-  const tenant = opts.tenant ?? accessTokenStore.tenant.get() ?? undefined
+  const tenant =
+    opts.tenant ?? outgoingTenantResolver() ?? accessTokenStore.tenant.get() ?? undefined
   if (tenant) headers.set('X-WF-Tenant', tenant)
   if (opts.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
@@ -115,6 +140,18 @@ export async function apiFetch(
       throw endGenuineAuthFailure()
     }
     return apiFetch(path, opts, true)
+  }
+
+  if (res.status === 403) {
+    // Authenticated but not permitted. A 403 is never a refresh/re-login
+    // trigger — it is a permissions verdict the UI shows as such.
+    let problem: unknown = null
+    try {
+      problem = await res.clone().json()
+    } catch {
+      /* no body / not JSON */
+    }
+    throw new ForbiddenError(problem)
   }
 
   const acting = res.headers.get('X-WF-Acting-Tenant')

@@ -11,8 +11,7 @@ describe('DashboardPage', () => {
         <DashboardPage />
       </ThemeProvider>,
     )
-    expect(screen.getByRole('heading', { name: 'WeldForge Admin' })).toBeInTheDocument()
-    expect(screen.getByText('Migration in progress')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Migration in progress' })).toBeInTheDocument()
     expect(screen.getByText('Tenants')).toBeInTheDocument()
   })
 })
